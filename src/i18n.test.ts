@@ -72,7 +72,7 @@ describe('popup の data-i18n キーは両 locale に実在する', () => {
   const keys = [...html.matchAll(/data-i18n(?:-title)?="([A-Za-z0-9_]+)"/g)].map((m) => m[1]);
 
   it('参照キーを 1 つ以上検出できている (正規表現が壊れていないことの確認)', () => {
-    expect(keys.length).toBeGreaterThan(10);
+    expect(keys.length).toBeGreaterThan(3);
   });
 
   it.each(['en', 'ja'])('%s に全キーが存在する', (locale) => {
@@ -91,7 +91,8 @@ describe('popup の data-i18n キーは両 locale に実在する', () => {
  */
 describe('popup main.ts の msg() 参照キーは両 locale に実在する', () => {
   const ts = readFileSync('entrypoints/popup/main.ts', 'utf8');
-  const used = [...ts.matchAll(/msg\('([^']+)'\)/g)].map((m) => m[1]);
+  // setStatus は第2引数のキーを msg() に渡すので、同じ検査に含める
+  const used = [...ts.matchAll(/(?:msg\(|setStatus\('[^']+', )'([^']+)'\)/g)].map((m) => m[1]);
 
   it('msg() の参照が 1 件以上拾えている (抽出正規表現の自壊検知)', () => {
     expect(used.length).toBeGreaterThan(3);

@@ -11,7 +11,6 @@ const COMMANDS = new Set(['toggle-inspect']);
  */
 const CONTEXT_ITEMS = [
   { id: 'inspect-at-context', titleKey: 'ctxInspectElement' },
-  { id: 'open-editor-at-context', titleKey: 'ctxOpenInEditor' },
 ] as const;
 
 /**

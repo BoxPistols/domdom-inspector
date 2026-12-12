@@ -3,11 +3,8 @@ import {
   isBundledSource,
   isMuiPath,
   isNodeModulesPath,
-  looksLocalDev,
-  looksProjectRelative,
   normalizeSourcePath,
   parseStackLocation,
-  suggestMapping,
 } from './source';
 
 describe('normalizeSourcePath', () => {
@@ -36,26 +33,10 @@ describe('normalizeSourcePath', () => {
     expect(normalizeSourcePath('/Users/me/proj/src/App.tsx')).toBe('/Users/me/proj/src/App.tsx');
   });
 
-  it('パスマッピングを prefix 置換で適用する', () => {
-    expect(
-      normalizeSourcePath('http://localhost:3000/src/App.tsx', [
-        { from: '/src', to: '/Users/me/proj/src' },
-      ]),
-    ).toBe('/Users/me/proj/src/App.tsx');
-  });
-
   it('ハッシュフラグメントを除去する', () => {
     expect(normalizeSourcePath('http://localhost/src/App.tsx#L10')).toBe('/src/App.tsx');
   });
 
-  it('複数マッピングは最初に一致した prefix だけ適用 (first-match-wins)', () => {
-    expect(
-      normalizeSourcePath('http://localhost/src/App.tsx', [
-        { from: '/src', to: '/a/src' },
-        { from: '/src/App.tsx', to: '/should-not-apply' },
-      ]),
-    ).toBe('/a/src/App.tsx');
-  });
 });
 
 describe('parseStackLocation', () => {
@@ -148,33 +129,6 @@ describe('normalizeSourcePath — バンドラ内部の名前空間 (実機の�
   });
 });
 
-describe('normalizeSourcePath — オリジン限定マッピング', () => {
-  const mappings = [
-    { from: '/src', to: '/Users/me/proj-a/src', origin: 'localhost:3000' },
-    { from: '/src', to: '/Users/me/proj-b/src', origin: 'localhost:3333' },
-    { from: '/views', to: '/Users/me/express/views' }, // 無限定
-  ];
-
-  it('ページのオリジンに一致するものだけ適用する (複数プロジェクトの誤爆防止)', () => {
-    expect(normalizeSourcePath('/src/App.tsx', mappings, 'http://localhost:3000')).toBe(
-      '/Users/me/proj-a/src/App.tsx',
-    );
-    expect(normalizeSourcePath('/src/App.tsx', mappings, 'http://localhost:3333')).toBe(
-      '/Users/me/proj-b/src/App.tsx',
-    );
-  });
-
-  it('無限定のマッピングはどのオリジンでも効く', () => {
-    expect(normalizeSourcePath('/views/index.ejs', mappings, 'http://localhost:9999')).toBe(
-      '/Users/me/express/views/index.ejs',
-    );
-  });
-
-  it('オリジン不明のときは限定付きを適用しない (誤爆より不適用)', () => {
-    expect(normalizeSourcePath('/src/App.tsx', mappings)).toBe('/src/App.tsx');
-  });
-});
-
 describe('isBundledSource — バンドラの配信ディレクトリ (実機で取りこぼした形)', () => {
   it('Next.js / Turbopack のチャンクを検出する', () => {
     // Turbopack のハッシュは base36。16 進前提の判定では当たらず、実機で
@@ -197,49 +151,5 @@ describe('isBundledSource — バンドラの配信ディレクトリ (実機で
     expect(isBundledSource('/views/index.ejs')).toBe(false);
     // ディレクトリ名に assets を含むだけの実ソースは巻き込まない
     expect(isBundledSource('/src/assets-manager/loader.ts')).toBe(false);
-  });
-});
-
-describe('looksProjectRelative / suggestMapping', () => {
-  it('プロジェクト相対に見えるパスを検出する', () => {
-    expect(looksProjectRelative('/src/app/page.tsx')).toBe(true);
-    expect(looksProjectRelative('/views/index.ejs')).toBe(true);
-    expect(looksProjectRelative('/css/app.css')).toBe(true);
-  });
-
-  it('ディスク上の絶対パスは通す (開けるものを止めない)', () => {
-    expect(looksProjectRelative('/Users/me/proj/src/App.tsx')).toBe(false);
-    expect(looksProjectRelative('/home/me/proj/src/App.tsx')).toBe(false);
-    expect(looksProjectRelative('/Volumes/work/proj/src/App.tsx')).toBe(false);
-  });
-
-  it('貼ればそのまま効く 1 行を作る', () => {
-    expect(suggestMapping('/src/app/page.tsx', 'localhost:3000')).toBe(
-      '/src=<プロジェクトの絶対パス>/src @ localhost:3000',
-    );
-    expect(suggestMapping('/views/index.ejs')).toBe('/views=<プロジェクトの絶対パス>/views');
-  });
-})
-
-describe('looksLocalDev — 対処を促してよい相手か', () => {
-  it('自分の開発環境とみなせるものは true', () => {
-    for (const h of ['localhost', 'localhost:3000', '127.0.0.1:5173', 'app.localhost',
-                     'myapp.local', 'foo.test', '192.168.1.20:8080', '10.0.0.5']) {
-      expect(looksLocalDev(h)).toBe(true);
-    }
-  });
-
-  it('他人のサイトは false (実行できない指示を出さない)', () => {
-    for (const h of ['example.com', 'github.com', 'zenn.dev', 'app.vercel.app',
-                     'staging.example.co.jp', '']) {
-      expect(looksLocalDev(h)).toBe(false);
-    }
-  });
-
-  it('紛らわしいホスト名に引っかからない', () => {
-    // "localhost" を含むだけの外部ドメインを自分の環境と誤認しない
-    expect(looksLocalDev('localhost.example.com')).toBe(false);
-    expect(looksLocalDev('notlocal')).toBe(false);
-    expect(looksLocalDev('172.32.0.1')).toBe(false); // プライベート範囲外
   });
 });

@@ -12,14 +12,16 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 - **Inspect mode** (`Alt+Shift+I`, exit with `Esc`) — hover any element to see a floating badge with its computed design values: text color, background, spacing (margin/padding), border-radius, typography
 - **Rogue-value detection** — spacing that is not a multiple of 4px is flagged (`tokenLint.ts`), making design-system drift visible at a glance
 - **Design token matching (zero config)** — on MUI pages the theme is auto-detected from `ThemeProvider`; matched values are annotated with the token name, unmatched values flagged as rogue with the nearest token (`muiTheme.ts` / `tokenDict.ts`)
-- **MUI theme auto-detection** — when the page uses MUI, the theme (palette / spacing / border radius / font sizes) is read from its `ThemeProvider` and merged into token matching automatically — no JSON pasting needed (pasted tokens take precedence; toggle in the popup)
-- **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens; toggle to raw values in the popup
-- **Open in editor** (zero-config since v0.4.23) — `⌘/Ctrl+Click` (or the context menu) opens the element's source in your editor. It goes through your **dev server's `/__open-in-editor`** endpoint (Vite / Next.js / CRA — the same route Vue DevTools uses), so there is no editor setting and no path mapping to configure. If no dev server answers, it falls back to the older editor URL scheme. Dev builds only; bundled/minified sources are detected and skipped. **What actually works where is measured in [`docs/editor-jump-support.md`](docs/editor-jump-support.md)**
+- **MUI theme auto-detection** — when the page uses MUI, the theme (palette / spacing / border radius / font sizes) is read from its `ThemeProvider` and merged into token matching automatically — nothing to paste or configure
+- **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens
+- Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
+- Token coverage panel — "Open coverage panel" in the popup aggregates the same measurement over the whole page in a side panel
+- Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
 - **Parent/child navigation** — `↑` moves to the parent element, `↓` back to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
 - **Works anywhere** — React apps (dev or production build) and non-React pages alike. When React is present, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
 - **Bilingual** — English / Japanese UI, switches with the browser locale
 
-> **Not in v1** — the component tree and render profiling (plus Page Vitals and the Markdown report) are **unwired from v1**. The implementation is kept in the repository (`src/render-bundle/`) but no shortcut or message path reaches it. Since v0.4.24 it is also **excluded from the shipped JS** — not merely unreachable, but not present at all (`pnpm check:submission` scans the built output and measures this on every run). Why: on production builds React minifies component names, so they are fundamentally unreadable; on dev builds React DevTools does the job better; and render visualization is already covered by the react-scan extension. Re-wiring is tracked in [`docs/ROADMAP.md`](./docs/ROADMAP.md) (restoring a mode means restoring the "4-point wiring" described in `CLAUDE.md`).
+> Removed in v0.5.0 — the editor integration (click to open an element's source in your editor, and its settings UI), the component tree, render profiling, Page Vitals, the Markdown report and the BYOK AI audit were deleted. The code remains in the git history. Whether to bring any of them back is tracked in issues [#4](https://github.com/BoxPistols/domdom-inspector/issues/4) / [#5](https://github.com/BoxPistols/domdom-inspector/issues/5) / [#11](https://github.com/BoxPistols/domdom-inspector/issues/11). Adding a mode follows the "4-point wiring" described in `CLAUDE.md`.
 
 ## Setup
 
@@ -47,87 +49,16 @@ Manual loading: after `pnpm build`, open `chrome://extensions` → enable Develo
 
 Permissions are minimized. Only `localhost` / `127.0.0.1` are enabled automatically by default:
 
-1. Open the site you want to inspect, click the extension icon → **"Enable on current site…"** once
-2. Inspecting starts right away (the permission is permanent for that origin from then on; it can also be revoked from the popup)
-3. A toggle to allow all sites at once is also available in the popup (optional)
+1. Open the site you want to inspect, click the extension icon → "Inspect this page"
+2. The first time on a site, Chrome asks for permission to read it. Once you allow it, inspecting starts right away (no prompt on that origin from then on)
+3. To skip the per-site prompt, turn on the "Allow on all sites" switch in the popup (optional)
 
-The extension only reads the page — it never stores page content and never executes remote code. **Nothing is sent to any third party.** It issues **two kinds** of network request, both addressed to your own local dev server: asking it to open a file in your editor, and fetching a source map so a bundled position can be mapped back to the original file. That request is made only when `looksLocalDev` is true (localhost / 127.0.0.1 / `*.local` / `*.test` …), and it carries nothing but the source path the page itself produced. See [`SECURITY.md`](./SECURITY.md) — that there is exactly one such route is measured on every run by `pnpm check:submission`.
-
-### Supported environments (all measured in e2e)
-
-`pnpm e2e`'s `editor-jump-matrix` records **what the extension actually tried to open**, in a
-real browser, for each environment. Having the code is not the same as it working, so each
-case is measured.
-
-| Environment | Where the source location comes from | Jump | Setup |
-|---|---|---|---|
-| React 19 (Next + Turbopack / Vite) | Owner Stacks → source map | ✅ line and column | none |
-| React 18 and earlier | `_debugSource` | ✅ line and column | none |
-| Vue / Nuxt | `data-v-inspector` | ✅ line and column | dev server may need configuring |
-| react-dev-inspector | `data-inspector-*` | ✅ line and column | same |
-| Express / Rails and other server-rendered | `data-source` / `data-loc` … | ✅ if the server emits the attribute | same |
-| Plain HTML / CSS | none | — opens nothing wrong; copies search hints instead | — |
-
-**Design measurement (colors, spacing, radius, typography, rogue values, token matching) works
-the same everywhere** — it only reads computed styles and never depends on a framework.
-
-### One-time setup for "open in editor"
-
-**Normally nothing to set up.** `⌘/Ctrl+Click` opens your editor. The only thing to do is
-pick your editor in the popup's "Advanced" section (the default is Cursor).
-
-The extension resolves the **absolute path of the original file** from source maps, so it can
-open it directly through the editor's URL scheme — no dev-server configuration, no path mapping.
-
-**Only when an absolute path cannot be resolved** (no source map, or React 18 and earlier
-where only a relative path is available) does it fall back to the dev server. That path needs
-the dev server to be told which editor to use, and the popup's "Advanced" section has a
-permanent **"Copy the setup command"** button. Paste, run,
-restart your dev server — done, once and for all.
-
-Why the extension cannot do this for you: which editor the dev server launches is decided
-**only by an environment variable on the server**. The endpoint takes no editor parameter,
-and a browser cannot change the server's environment. All the extension can do is hand you
-the correct line so you do not have to work it out.
-
-| Editor | Setup |
-|---|---|
-| VS Code / Cursor / WebStorm | `export LAUNCH_EDITOR=code REACT_EDITOR=code` (or `cursor` / `webstorm`) |
-| Anything else (e.g. Antigravity IDE) | the three lines below — this is what the button copies |
-
-```sh
-mkdir -p ~/.local/launch-editor
-ln -sfn "/Applications/Antigravity IDE.app/Contents/Resources/app/bin/antigravity-ide" ~/.local/launch-editor/code
-export LAUNCH_EDITOR="$HOME/.local/launch-editor/code"
-export REACT_EDITOR="$HOME/.local/launch-editor/code"
-```
-
-> **Two variables are needed.** Vite/webpack read `LAUNCH_EDITOR`; **Next.js only reads
-> `REACT_EDITOR`** (measured against Next 16.3.0 on 2026-08-17). Setting only one makes the
-> other framework silently do nothing.
-
-`launch-editor` picks the argument form **from the editor's name**. Only `code` / `cursor` /
-`codium` / `trae` / `vscodium` get `-g file:line:column`; any other name falls back to
-passing the line and column as **extra file names**, so the file opens but the cursor does
-not jump. Borrowing the name `code` fixes that. The shim is **not on your PATH**, so your
-real `code` / `cursor` are untouched.
-
-> **There is a second reason nothing opens.** The dev server resolves the path it receives
-> against **its own working directory** (`path.resolve(cwd, file)`). In a monorepo, if the
-> server was started from a different folder, the resolved path does not exist and
-> `launch-editor` **returns silently** — the endpoint still answers 200. The extension's
-> toast shows **the exact path it sent**, so if that path looks wrong, this is the cause.
->
-> The value must not contain arguments — `LAUNCH_EDITOR="code --wait"` always fails.
-> If you have `EDITOR="code --wait"` set (common for git), that is exactly why nothing opens;
-> `LAUNCH_EDITOR` takes precedence, so the setup above resolves it.
-
-Measurements and the full failure path: [`docs/editor-jump-support.md`](docs/editor-jump-support.md).
+The extension only reads the page — it never stores page content and never executes remote code. It issues no network requests at all and stores nothing. `pnpm check:submission` scans the shipped JS to confirm it contains no `fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`. See [`SECURITY.md`](./SECURITY.md).
 
 ## Shortcuts
 
-- `Alt+Shift+I` — toggle inspect mode (rebindable at `chrome://extensions/shortcuts` via "Change toggle shortcut" in the popup)
-- `⌘/Ctrl+Click` — open the element's source in your editor (dev builds only)
+- `Alt+Shift+I` — toggle inspect mode (rebindable at `chrome://extensions/shortcuts` via "Change the shortcut…" under "How to use" in the popup)
+- `Alt+Click` — list the components that rendered the element
 - `↑` / `↓` — move selection to parent/child elements
 - `Esc` — exit inspect mode
 
@@ -142,7 +73,7 @@ English (`default_locale`) and Japanese via `chrome.i18n`, switching automatical
 
 ## Store distribution (Chrome Web Store)
 
-Intended for unlisted distribution. **Every publishing step is consolidated in [`PUBLISHING.md`](./PUBLISHING.md).** Listing copy and permission-justification drafts are in `STORE_LISTING.md`; the privacy policy text is in `PRIVACY.md`. Icons are in `public/icon/{16,32,48,96,128}.png`.
+Public listing, all regions. **Every publishing step is consolidated in [`PUBLISHING.md`](./PUBLISHING.md).** Listing copy and permission-justification drafts are in `STORE_LISTING.md`; the privacy policy text is in `PRIVACY.md`. Icons are in `public/icon/{16,32,48,96,128}.png`.
 
 Build the distribution zip with `pnpm zip` (→ `.output/domdom-inspector-<version>-chrome.zip`).
 
@@ -151,18 +82,28 @@ Build the distribution zip with `pnpm zip` (→ `.output/domdom-inspector-<versi
 ```
 entrypoints/
   inspector.content.ts  MAIN world / document_start. Establishes the hook + inspector core
-  bridge.content.ts     ISOLATED world. Relays settings/tokens/toggle commands + injects i18n
-  background.ts         Keyboard shortcuts → toggle commands to tabs
-  popup/                Site enablement, mode toggle, editor settings, help
+  bridge.content.ts     ISOLATED world. Relays toggle commands + injects i18n
+  background.ts         Keyboard shortcut and context menu → commands to tabs; keeps on/off in sync across frames
+  popup/                Target page status, start inspecting, open the coverage panel, all-sites switch, help
+  sidepanel/            Token coverage panel
 src/
-  hook.ts        Piggybacks on __REACT_DEVTOOLS_GLOBAL_HOOK__ (never installs it)
-  fiber.ts       Element info resolution (3-tier fallback: design-only / safe / dev)
-  designStyle.ts Design value extraction from computed styles (pure functions)
-  tokenDict.ts   Design token JSON parsing and matching (pure functions)
-  tokenLint.ts   4px grid rogue-value detection (pure functions)
-  classify.ts    MUI / first-party / third-party classification (pure functions)
-  overlay.ts     Shadow-DOM-isolated highlight / design badge
-  inspector.ts   Inspect mode state machine
+  hook.ts            Piggybacks on __REACT_DEVTOOLS_GLOBAL_HOOK__ (never installs it)
+  fiber.ts           Element info resolution (3-tier fallback: design-only / safe / dev)
+  ownerStack.ts      Reads the JSX location from React 19 Owner Stacks (display only)
+  source.ts          Normalizes how a source location is written (display only)
+  muiTheme.ts        Finds the MUI theme through Fiber
+  designStyle.ts     Design value extraction from computed styles (pure functions)
+  cssVars.ts         Recovers the CSS variable name declared behind a value
+  tokenDict.ts       Token dictionary building and matching (pure functions)
+  tokenLint.ts       4px grid rogue-value detection (pure functions)
+  classify.ts        MUI / first-party / third-party classification (pure functions)
+  designScan.ts / coverage.ts / coverageView.ts  Whole-page aggregation and the coverage view model
+  designHighlight.ts Shows on the page which elements use a value from the coverage panel
+  panelState.ts / scanClient.ts  Side panel state, and the scan request sent to the page
+  overlay.ts etc.    Shadow-DOM-isolated highlight / design badge (overlayDom / overlayFormat / overlayStyles)
+  inspector.ts       Inspect mode state machine
+  matches.ts         Default target origins (localhost / 127.0.0.1)
+  types.ts           Shared types and default strings
 ```
 
 Element info resolves with a 3-tier fallback: no React → computed styles only (`isReact:false`) / production React → class-name inference + design values / dev React → component names also resolved. **Design measurement does not depend on React.**

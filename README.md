@@ -14,14 +14,16 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 - **Inspect mode** (`Alt+Shift+I`, exit with `Esc`) — hover any element to see a floating badge with its computed design values: text color, background, spacing (margin/padding), border-radius, typography
 - **Rogue-value detection** — spacing that is not a multiple of 4px is flagged (`tokenLint.ts`), making design-system drift visible at a glance
 - **Design token matching (zero config)** — on MUI pages the theme is auto-detected from `ThemeProvider`; matched values are annotated with the token name, unmatched values flagged as rogue with the nearest token (`muiTheme.ts` / `tokenDict.ts`)
-- **MUI theme auto-detection** — when the page uses MUI, the theme (palette / spacing / border radius / font sizes) is read from its `ThemeProvider` and merged into token matching automatically — no JSON pasting needed (pasted tokens take precedence; toggle in the popup)
-- **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens; toggle to raw values in the popup
-- **Open in editor** (v0.4.23〜 設定ゼロ) — `⌘/Ctrl+Click` (または右クリックメニュー) で要素のソースをエディタで開く。**開発サーバの `/__open-in-editor` 経由**なので、エディタの選択もパスの対応表も設定不要 (Vite / Next.js / CRA。Vue DevTools と同じ方式)。dev サーバに届かない場合だけ従来のスキーム起動へフォールバックする。開発ビルドのみ / バンドル済み・minify されたソースは検出して抑止。**どの環境で実際に動くかは [`docs/editor-jump-support.md`](docs/editor-jump-support.md) に実測で書いてある**
+- **MUI theme auto-detection** — when the page uses MUI, the theme (palette / spacing / border radius / font sizes) is read from its `ThemeProvider` and merged into token matching automatically — nothing to paste or configure
+- **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens
+- Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
+- Token coverage panel — "Open coverage panel" in the popup aggregates the same measurement over the whole page in a side panel
+- Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
 - **Parent/child navigation** — `↑` moves to the parent element, `↓` back to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
 - **Works anywhere** — React apps (dev or production build) and non-React pages alike. When React is present, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
 - **Bilingual** — English / Japanese UI, switches with the browser locale
 
-> **v1 の対象外 / Not in v1** — コンポーネントツリーとレンダープロファイリング(+ Page Vitals・Markdown レポート)は **v1 の配線から外している**。実装は `src/render-bundle/` にそのまま温存してあるが、ショートカット・メッセージ経路を通していないため到達しない。v0.4.24 で**出荷される JS からも完全に外した**(到達不能なだけでなく 1 バイトも載らない。`pnpm check:submission` が出荷 JS を走査して毎回実測する)。理由: production ビルドでは React がコンポーネント名を minify するため原理的に判読できず、開発ビルドなら React DevTools の方が優れ、レンダー可視化は react-scan の拡張が同じ土俵にいるため。再配線の判断と手順は [`docs/ROADMAP.md`](./docs/ROADMAP.md)(復活時は `CLAUDE.md` の「4 点配線」を戻す)。
+> v0.5.0で削除した機能 / Removed in v0.5.0 — エディタ連携(クリックでソースをエディタで開く機能と、その設定UI)、コンポーネントツリー、レンダープロファイリング、Page Vitals、Markdownレポート、BYOK AI監査の実装を削除した。コードはgitの履歴にある。再導入の検討はissue [#4](https://github.com/BoxPistols/domdom-inspector/issues/4) / [#5](https://github.com/BoxPistols/domdom-inspector/issues/5) / [#11](https://github.com/BoxPistols/domdom-inspector/issues/11)に残してある。モードを足すときの手順は`CLAUDE.md`の「4点配線」。
 
 ## Setup / セットアップ
 
@@ -52,86 +54,16 @@ pnpm e2e        # popup スモーク (playwright、要 pnpm build)
 
 権限は最小化してある。既定で自動有効なのは `localhost` / `127.0.0.1` のみ:
 
-1. 検査したいサイトを開き、拡張アイコン → **「現在のサイトで有効化」**を 1 回クリック
-2. そのままインスペクトが始まる(以後そのオリジンでは permanent。取り消しも popup から)
-3. 全サイト一括許可のトグルも popup にある(任意)
+1. 検査したいサイトを開き、拡張アイコン →「このページを検査」を押す
+2. 初回だけChromeが読み取りの許可を確認する。許可するとそのまま検査が始まる(以後そのオリジンでは確認なし)
+3. サイトごとの確認を省きたいときは、popupのスイッチ「すべてのサイトで使う」をオンにする(任意)
 
-ページを読むだけで、ページ内容の保存もリモートコード実行もしない。**第三者への送信はゼロ**。発行するネットワーク要求は**2 種類**で、どちらも**利用者自身のローカル開発サーバ**宛て。(1) 「このファイルをエディタで開いて」と頼む要求 (2) バンドル後の位置を元ソースへ戻すための source map の取得 (React 19 が `_debugSource` を削除したため、位置は必ずバンドル座標で来る)。どちらも `looksLocalDev` が真のときだけ発行し、送るのはページ自身が配信している URL とソースパスだけ。 旧: エディタ起動要求だけで、`looksLocalDev` が真のとき (localhost / 127.0.0.1 / `*.local` / `*.test` 等) にしか出さず、送るのはページ自身が生成したソースパスだけ。詳細は [`SECURITY.md`](./SECURITY.md) (経路が 1 つであることは `pnpm check:submission` が毎回実測する)。
-
-### 対応環境 (すべて e2e で実測)
-
-`pnpm e2e` の `editor-jump-matrix` が、**拡張が実際に何を開こうとしたか**を実ブラウザで
-採取して固定しています。実装があることと動くことは別なので、断面ごとに測っています。
-
-| 環境 | ソース位置の出どころ | ジャンプ | 設定 |
-|---|---|---|---|
-| React 19 (Next + Turbopack / Vite) | Owner Stacks → source map | ✅ 行・桁まで | 不要 |
-| React 18 以前 | `_debugSource` | ✅ 行・桁まで | 不要 |
-| Vue / Nuxt | `data-v-inspector` | ✅ 行・桁まで | 開発サーバ側の設定が要る場合あり |
-| react-dev-inspector | `data-inspector-*` | ✅ 行・桁まで | 同上 |
-| Express / Rails など サーバ描画 | `data-source` / `data-loc` 等 | ✅ サーバが属性を出していれば | 同上 |
-| 素の HTML / CSS | 無し | — 間違ったものは開かず、手がかりをコピー | — |
-
-**デザイン計測 (色・余白・角丸・タイポグラフィ・野良値・トークン照合) はどの環境でも同じように
-動きます。** computed style を読むだけで、フレームワークに依存しません。
-
-### エディタで開く — 1 回だけの設定 / One-time setup for "open in editor"
-
-**設定は原則不要です。** `⌘/Ctrl+Click` でエディタが開きます。popup の「高度な設定」で
-**使っているエディタを選ぶ**だけです (既定は Cursor)。
-
-拡張は source map から**元ファイルの絶対パス**を解決するので、エディタの URL スキームで
-直接開けます。開発サーバの設定も、パスの対応表も要りません。
-
-**絶対パスが取れない構成のときだけ**、開発サーバ経由にフォールバックします
-(source map が無い / React 18 以前で相対パスしか出ない場合)。そのときは開発サーバ側に
-どのエディタを使うか教える必要があり、popup の「高度な設定」に**常設の
-「設定コマンドをコピー」**があります。押して貼って実行し、
-**開発サーバを起動し直せば終わり**です。以降は不要です。
-
-なぜ拡張側で消せないのか: 開発サーバ (Vite / Next / CRA) がどのエディタを起動するかは
-**サーバ側の環境変数でしか決まりません**。エンドポイントにエディタを指定する口が無く、
-ブラウザからサーバの環境変数は変えられません。拡張にできるのは「正しい 1 行を、
-考えなくていい形で渡すこと」までです。
-
-| エディタ | 設定 |
-|---|---|
-| VS Code / Cursor / WebStorm | `export LAUNCH_EDITOR=code REACT_EDITOR=code`(または `cursor` / `webstorm`) |
-| Antigravity IDE などそれ以外 | 下記の 3 行 (拡張の「設定コマンドをコピー」がこれを出します) |
-
-```sh
-mkdir -p ~/.local/launch-editor
-ln -sfn "/Applications/Antigravity IDE.app/Contents/Resources/app/bin/antigravity-ide" ~/.local/launch-editor/code
-export LAUNCH_EDITOR="$HOME/.local/launch-editor/code"
-export REACT_EDITOR="$HOME/.local/launch-editor/code"
-```
-
-> **環境変数は 2 つ要ります。** Vite / webpack 系は `LAUNCH_EDITOR` を、
-> **Next.js は `REACT_EDITOR` しか見ません** (2026-08-17 に Next 16.3.0 で実測)。
-> 片方だけだと、もう片方のフレームワークで黙って効きません。
-
-`launch-editor` は**エディタ名で引数の形を決めます**。`code` / `cursor` / `codium` /
-`trae` / `vscodium` のときだけ `-g file:line:column` を渡すため、一覧に無い名前
-(Antigravity 等) では**行番号が別のファイル名として渡り、開いても該当箇所に飛びません**。
-そこで `code` という名前だけを借ります。**PATH には載せない**ので既存の
-`code` / `cursor` は影響を受けません。
-
-> **開かない原因はもう 1 つあります。** 開発サーバは受け取ったパスを
-> **自分の作業ディレクトリ基準**で解決します (`path.resolve(cwd, file)`)。
-> モノレポ等でサーバの起動位置がプロジェクトルートと違うと、実在しないパスになり、
-> `launch-editor` は**何も言わずに終了します** (それでも 200 が返ります)。
-> 拡張のトーストには**実際に送ったパス**が出るので、それが違っていればこちらが原因です。
->
-> 値に引数を含めると必ず失敗します (`LAUNCH_EDITOR="code --wait"` は不可)。
-> `EDITOR="code --wait"` を設定している場合も同じ理由で開きません
-> — `LAUNCH_EDITOR` の方が優先されるので、上記を設定すれば解決します。
-
-詳細と実測は [`docs/editor-jump-support.md`](docs/editor-jump-support.md)。
+ページを読むだけで、ページ内容の保存もリモートコード実行もしない。拡張はネットワーク要求を1つも発行せず、何も保存しない。出荷するJSに`fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`が無いことは`pnpm check:submission`が走査して確かめる。詳細は[`SECURITY.md`](./SECURITY.md)。
 
 ## Shortcuts / ショートカット
 
-- `Alt+Shift+I` — インスペクトモード切替(popup の「切替ショートカットを変更」から `chrome://extensions/shortcuts` で再割当可能)
-- `⌘/Ctrl+Click` — 要素のソースをエディタで開く(dev ビルドのみ)
+- `Alt+Shift+I` — インスペクトモード切替(popupの「使い方」内の「ショートカットを変更…」から `chrome://extensions/shortcuts` で再割当可能)
+- `Alt+Click` — その要素を描画したコンポーネントの一覧を表示
 - `↑` / `↓` — 親子要素へ選択移動
 - `Esc` — インスペクトモード解除
 
@@ -155,18 +87,28 @@ popup のショートカット表示は `chrome.commands.getAll()` の実バイ�
 ```
 entrypoints/
   inspector.content.ts  MAIN world / document_start。フック確立 + インスペクタ本体
-  bridge.content.ts     ISOLATED world。設定・トークン・トグル指示の中継 + i18n 注入
-  background.ts         キーボードショートカット → タブへトグル指示
-  popup/                サイト有効化・モード切替・エディタ設定・ヘルプ
+  bridge.content.ts     ISOLATED world。トグル指示の中継 + i18n 注入
+  background.ts         ショートカットと右クリックメニュー → タブへ指示、全フレームのON/OFF同期
+  popup/                対象ページの表示・検査の開始・カバレッジのパネルを開く・全サイト許可・使い方
+  sidepanel/            トークンカバレッジのパネル
 src/
-  hook.ts        __REACT_DEVTOOLS_GLOBAL_HOOK__ への piggyback (自分からは設置しない)
-  fiber.ts       要素情報の解決 (design-only / safe / dev の 3 段フォールバック)
-  designStyle.ts computed style からのデザイン値抽出 (純関数)
-  tokenDict.ts   デザイントークン JSON の解析と照合 (純関数)
-  tokenLint.ts   4px グリッド野良値検出 (純関数)
-  classify.ts    MUI / 自作 / サードパーティ分類 (純関数)
-  overlay.ts     Shadow DOM 隔離のハイライト / デザインバッジ
-  inspector.ts   インスペクトモードの状態機械
+  hook.ts            __REACT_DEVTOOLS_GLOBAL_HOOK__ への piggyback (自分からは設置しない)
+  fiber.ts           要素情報の解決 (design-only / safe / dev の 3 段フォールバック)
+  ownerStack.ts      React 19のOwner StacksからJSXの位置を取り出す (表示用)
+  source.ts          ソース位置の表記の正規化 (表示用)
+  muiTheme.ts        MUIテーマをFiberから発見する
+  designStyle.ts     computed style からのデザイン値抽出 (純関数)
+  cssVars.ts         値の背後で宣言されたCSS変数名の回収
+  tokenDict.ts       トークン辞書の組み立てと照合 (純関数)
+  tokenLint.ts       4px グリッド野良値検出 (純関数)
+  classify.ts        MUI / 自作 / サードパーティ分類 (純関数)
+  designScan.ts / coverage.ts / coverageView.ts  ページ全体の集計とカバレッジの表示モデル
+  designHighlight.ts カバレッジの値を使っている要素をページ上で示す
+  panelState.ts / scanClient.ts  side panelの状態と、ページへの計測依頼
+  overlay.ts ほか    Shadow DOM 隔離のハイライト / デザインバッジ (overlayDom / overlayFormat / overlayStyles)
+  inspector.ts       インスペクトモードの状態機械
+  matches.ts         既定の対象オリジン (localhost / 127.0.0.1)
+  types.ts           共有の型と文言の既定値
 ```
 
 要素情報は 3 段フォールバック: React 無し → computed style のみ(`isReact:false`)/ production React → クラス名推定 + デザイン値 / dev React → コンポーネント名も解決。**デザイン計測は React 非依存**。

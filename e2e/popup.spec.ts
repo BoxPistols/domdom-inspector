@@ -1,10 +1,10 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, expect, test, type BrowserContext } from '@playwright/test';
 
 // popup スモーク (ST-4): ビルド済み拡張を実 Chromium にロードし、
-// popup が開いて主要 UI (inspect ボタン / トークン欄) が描画されることを確認する。
+// popup が開いて主要 UI (検査ボタン / パネル / 全サイトの許可) が描画されることを確認する。
 // 事前条件: `pnpm build` 済みで .output/chrome-mv3 が存在すること。
 
 const EXT_PATH = join(import.meta.dirname, '..', '.output', 'chrome-mv3');
@@ -31,84 +31,51 @@ test('popup が開き主要 UI が描画される', async () => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
 
-  // モード切替: inspect のみ (tree/render は v1 の配線から外した)
-  await expect(page.locator('#toggle')).toBeVisible();
-  await expect(page.locator('#toggleTree')).toHaveCount(0);
-  await expect(page.locator('#toggleRender')).toHaveCount(0);
+  await expect(page.locator('#inspect')).toBeVisible();
+  await expect(page.locator('#openPanel')).toBeVisible();
+  await expect(page.locator('#allSites')).toBeVisible();
 
-  // v1 の配線から外したブロックが復活していないこと (実装は温存しているので、
-  // 掲載文と申告を戻さずに UI だけ生えると単一目的の宣言と食い違う)
-  await expect(page.locator('#coverageMeasure')).toHaveCount(0); // issue #10
-  await expect(page.locator('#aiSection')).toHaveCount(0); // issue #11
-  await expect(page.locator('#badgeDetail')).toHaveCount(0); // issue #12
-  await expect(page.locator('#tokensJson')).toHaveCount(0); // issue #13
-
-  // 権限導線と開発者向け設定が残っている (v1 の popup はこの 2 つ + モードだけ)
-  await expect(page.locator('#enableSite')).toBeVisible();
-  await expect(page.locator('#devSection')).toBeAttached();
+  // 削除した機能のUIが戻っていないこと。UIだけ生えると、掲載文の単一目的や
+  // 「何も保存しない・送信しない」の申告と食い違う
+  for (const id of ['#editor', '#pathMappings', '#devSection', '#aiSection', '#tokensJson']) {
+    await expect(page.locator(id)).toHaveCount(0);
+  }
 
   // i18n が解決されボタンに文言が入っている (生キーや空でない)
-  const label = (await page.locator('#toggle').textContent())?.trim() ?? '';
+  const label = (await page.locator('#inspect').textContent())?.trim() ?? '';
   expect(label.length).toBeGreaterThan(0);
-  expect(label).not.toContain('popupToggleInspect');
+  expect(label).not.toContain('popupInspect');
+  await page.close();
 });
 
-test('未有効化のページではモード切替と有効化が disabled になる', async () => {
+test('検査できないページでは操作が disabled になり、理由が出る', async () => {
   // 「押せるのに何も起きない」を防ぐ設計 (動かない機能は disabled + 理由を表示)。
-  // popup 単体で開くと対象タブが http(s) でないため、判定は notInspectable 側に落ちる。
-  // 以前は #coverageMeasure も assert していたが、カバレッジ UI は v1 の配線から外した
-  // (issue #10)。規律は残る 2 つの導線で機械的に守る
+  // popup 単体で開くと対象タブが http(s) でないため、検査できない側に落ちる
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  await expect(page.locator('#toggle')).toBeDisabled();
-  await expect(page.locator('#enableSite')).toBeDisabled();
-  const notice = page.locator('#modeUnavailable');
-  await expect(notice).toBeVisible();
-  expect((await notice.textContent())?.trim().length ?? 0).toBeGreaterThan(0);
+  await expect(page.locator('#inspect')).toBeDisabled();
+  await expect(page.locator('#openPanel')).toBeDisabled();
+  const status = page.locator('#status');
+  await expect(status).toBeVisible();
+  expect((await status.textContent())?.trim().length ?? 0).toBeGreaterThan(0);
   await page.close();
 });
 
-/**
- * エディタ関連の設定が到達可能で、選べない設定は見せないこと。
- *
- * これらは Settings 型と src/mappings.ts に実装がありながら popup に UI が無く、
- * **設定できない = 到達不能**だった (パスが違う環境ではエディタ起動が外れるのに直せない)。
- * あわせて「custom を選んだのに URL 入力欄が無い」を作らないことを機械で固定する。
- */
-test('エディタ設定: パスマッピングが編集でき、custom URL 欄は選択時だけ出る', async () => {
-  const page = await context.newPage();
-  await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  // 開発者向けセクションを開く。**click ではなく open を直接立てる**:
-  // 開閉状態は storage に保存されるため、click だと 2 回目に閉じてしまう (テストが不安定)
-  await openDevSection(page);
-
-  await expect(page.locator('#pathMappings')).toBeVisible();
-  // 既定 (cursor) では custom URL 欄は隠れている
-  await expect(page.locator('#customTemplateRow')).toBeHidden();
-
-  await page.locator('#editor').selectOption('custom');
-  await expect(page.locator('#customTemplateRow')).toBeVisible();
-  await expect(page.locator('#customTemplate')).toBeVisible();
-
-  // 保存されて復元されること (パスマッピングは 1 行 1 件のテキストで往復する)
-  await page.locator('#pathMappings').fill('/app=/Users/me/project');
-  await page.locator('#pathMappings').blur();
-  await page.reload();
-  await openDevSection(page);
-  await expect(page.locator('#pathMappings')).toHaveValue('/app=/Users/me/project');
-  // エディタ種別も復元され、URL 欄が出たままであること
-  await expect(page.locator('#editor')).toHaveValue('custom');
-  await expect(page.locator('#customTemplateRow')).toBeVisible();
-
-  await page.close();
+test('12px 未満の文字が無い (popup と side panel)', async () => {
+  for (const name of ['popup', 'sidepanel']) {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/${name}.html`);
+    const small = await page.evaluate(() => {
+      for (const d of document.querySelectorAll('details')) d.open = true;
+      return [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter((el) => el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+        .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 12)
+        .map((el) => `${el.tagName}.${el.className}`);
+    });
+    expect(small, name).toEqual([]);
+    await page.close();
+  }
 });
-
-/** 開発者向け details を冪等に開く (開閉状態が永続化されるので click は使わない) */
-async function openDevSection(page: Page) {
-  await page.locator('#devSection').evaluate((el) => {
-    (el as HTMLDetailsElement).open = true;
-  });
-}
 
 /**
  * Chrome の action popup は 600px を超えるとスクロールバーが出る。
@@ -136,8 +103,7 @@ test('既定表示の高さが ja でも 600px 未満 (popup のスクロール�
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await page.waitForTimeout(200);
 
-  // 既定 = details 閉。同一 context の前のテストが「開発者向け」を開いた状態を
-  // storage (popupDevOpen) に残すので、測る前に既定状態へ明示的に戻す
+  // 既定 = details 閉
   const height = await page.evaluate(() => {
     for (const d of document.querySelectorAll('details')) d.open = false;
     return document.body.scrollHeight;
@@ -161,44 +127,77 @@ test('版数が見出しに出る (⟳ が効いたか拡張管理ページを�
   await page.close();
 });
 
-test('プロジェクトのルート候補を提示し、押すと対応表に 1 行入る', async () => {
-  const page = await context.newPage();
-  // 検査したページで検出した体で候補を置く (bridge が書くのと同じキー)
+/**
+ * popup の主ボタンから、実ページの検査が始まること。
+ *
+ * Playwright では popup を「拡張のアイコンから開いた状態」にできない (各ページが別ウィンドウ
+ * 扱いで、`tabs.query({active:true})` が popup 自身を返す)。対象タブの解決だけを差し替え、
+ * そこから先 (状態の判定 → メッセージ送信 → content script が検査を始める) は実物を通す。
+ */
+async function openPopupFor(target: { id: number; url: string }) {
+  const popup = await context.newPage();
+  await popup.addInitScript((tab) => {
+    const api = (globalThis as unknown as { chrome: { tabs: { query: unknown } } }).chrome;
+    api.tabs.query = async () => [tab];
+    // 成功時に popup は自分を閉じる。閉じるとページごと消えるので、テストでは止める
+    window.close = () => {};
+  }, target);
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  return popup;
+}
+
+/**
+ * 直前に開いたタブの id。url での絞り込みは host permission が無いと効かない
+ * (url が伏せられる) ので、開いた順で取る。各テストは開いてすぐ呼ぶ
+ */
+async function lastTabId(): Promise<number> {
   const [sw] = context.serviceWorkers();
-  // **前のテストが残した設定に依存しない。** 同一 persistent context を共有しているため、
-  // 対応表が空である前提を自分で作らないと、通し実行でだけ落ちる (実際に踏んだ)
-  // `chrome` は SW 側のグローバル。e2e の tsconfig には型が無いので局所的に宣言する
-  type ChromeStorage = {
-    storage: { local: { get(k: string): Promise<Record<string, unknown>>; set(v: object): Promise<void>; remove(k: string): Promise<void> } };
-  };
-  await sw.evaluate(async () => {
-    const c = (globalThis as unknown as { chrome: ChromeStorage }).chrome;
-    const cur = ((await c.storage.local.get('settings')).settings as object) ?? {};
-    await c.storage.local.set({
-      settings: { ...cur, pathMappings: [] },
-      'roots:localhost:5173': ['/Users/me/proj'],
-    });
+  return sw.evaluate(async () => {
+    type Tabs = { tabs: { query(q: object): Promise<{ id: number }[]> } };
+    const tabs = await (globalThis as unknown as { chrome: Tabs }).chrome.tabs.query({});
+    return tabs[tabs.length - 1].id;
   });
-  await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  await page.evaluate(() => {
-    (document.getElementById('devSection') as HTMLDetailsElement).open = true;
-  });
+}
 
-  const line = '/src=/Users/me/proj/src @ localhost:5173';
-  const btn = page.locator('#rootList button', { hasText: line });
-  await expect(btn).toBeVisible();
-
-  await btn.click();
-  await expect(page.locator('#pathMappings')).toHaveValue(line);
-
-  // 押すたびに重複させない (同じ行が積み上がると対応表が壊れる)
-  await btn.click();
-  await expect(page.locator('#pathMappings')).toHaveValue(line);
-
-  await sw.evaluate(() =>
-    (globalThis as unknown as { chrome: ChromeStorage }).chrome.storage.local.remove(
-      'roots:localhost:5173',
-    ),
+test('localhost では主ボタンが有効で、押すと実ページの検査が始まる', async () => {
+  const origin = 'http://localhost:9911';
+  const page = await context.newPage();
+  await page.route(`${origin}/**`, (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><body><p id="t">x</p></body>' }),
   );
+  await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('domdom-inspector-overlay')).not.toBeAttached();
+
+  const popup = await openPopupFor({ id: await lastTabId(), url: `${origin}/` });
+  await expect(popup.locator('#host')).toHaveText('localhost:9911');
+  await expect(popup.locator('#inspect')).toBeEnabled();
+  await expect(popup.locator('#openPanel')).toBeEnabled();
+  await expect(popup.locator('#status')).toHaveAttribute('data-mark', '●');
+
+  await popup.locator('#inspect').click();
+  // 検査が始まるとページに overlay が挿入される (開始のトーストを出すため)
+  await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 3000 });
+
+  await popup.close();
+  await page.close();
+});
+
+test('未許可のサイトでは主ボタンが押せ、許可の確認が入ることを先に伝える', async () => {
+  const origin = 'https://app.example.test';
+  const page = await context.newPage();
+  await page.route(`${origin}/**`, (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><body>x</body>' }),
+  );
+  await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+
+  const id = await lastTabId();
+  const popup = await openPopupFor({ id, url: `${origin}/` });
+  await expect(popup.locator('#host')).toHaveText('app.example.test');
+  await expect(popup.locator('#inspect')).toBeEnabled();
+  await expect(popup.locator('#status')).toHaveAttribute('data-mark', '○');
+  // 計測できないページでパネルだけ開かせない
+  await expect(popup.locator('#openPanel')).toBeDisabled();
+
+  await popup.close();
   await page.close();
 });

@@ -9,14 +9,14 @@
 > ⚠️ **提出前に要ユーザーレビュー(対外文面のため)。**
 >
 > **v1 の掲載範囲 = 「ホバーした要素のデザイン値を計測し、利用者のトークンと照合する」。**
-> 次のものは v1 の配線から外してある(実装は温存 = 到達不能)ので、掲載文・単一目的・
+> 次のものはv0.5.0で実装を削除した(コードはgitの履歴にある)。掲載文・単一目的・
 > データ申告のいずれにも含めない:
-> - コンポーネントツリー / レンダープロファイリング (2026-08-03)。production では React が
->   名前を minify するため原理的に判読不能 / dev なら React DevTools が優れる /
->   react-scan の拡張が同じ土俵にいる
-> - **BYOK AI デザイン監査 — 2026-08-06。** これがあるだけで Data usage 申告に
->   Website content と Authentication information の 2 カテゴリが必要になり審査が重くなる。
->   外した結果、**申告は「収集なし」に戻った** →
+> - エディタ連携(要素のソースをエディタで開く機能と、その設定UI)。これに伴い、拡張は
+>   ネットワーク要求を発行しなくなり、`storage`権限も外した
+> - コンポーネントツリー / レンダープロファイリング / Page Vitals / Markdownレポート
+>   (再導入の検討はissue #4 / #5)
+> - BYOK AIデザイン監査。再導入するとData usage申告にWebsite contentと
+>   Authentication informationの2カテゴリが必要になる →
 >   https://github.com/BoxPistols/domdom-inspector/issues/11
 >
 > **トークンカバレッジ計測は side panel として v1 に復帰済み** (issue #10 完了)。
@@ -53,8 +53,9 @@ INSPECT DESIGN VALUES (Alt+Shift+I)
   so design-system drift is visible at a glance.
 - ↑/↓ move the selection to the parent / child element.
 - Or right-click any element and choose "Inspect this element" — no keyboard needed.
-- Open in editor: Cmd/Ctrl+Click an element (or use the right-click menu) to jump
-  to its source (React dev builds only).
+- Alt+Click lists the components that rendered the element. On React development
+  builds the badge also shows the source file name and line number (display only).
+- Elements inside open shadow roots and inside iframes are inspected too.
 
 MATCH AGAINST YOUR DESIGN TOKENS — ZERO CONFIG
 - When the page uses MUI, the theme (palette / spacing / border radius /
@@ -80,58 +81,50 @@ WORKS ANYWHERE
   as extra context; design measurement itself never requires it.
 
 PRIVACY
-- No telemetry, no servers of our own, no tracking. Settings stay in local
-  storage.
-- Nothing is sent to us or to any third party. The extension has no backend. The only
-  requests it makes go to your own local dev server: to open a file in your editor,
-  and to fetch a source map so a bundled position can be mapped back to your source file.
-- Localhost dev servers work out of the box. Any other site is inspected only
-  after you explicitly enable it ("Enable on current site"), and even then the
-  extension only reads the page — it never stores page content or runs remote code.
+- No telemetry, no servers of our own, no tracking.
+- The extension makes no network requests at all, and it stores nothing. It has no
+  backend and no settings.
+- Localhost works out of the box. Any other site is inspected only
+  after you allow it: the first time you press "Inspect this page" on a site,
+  Chrome asks for permission to read it. Even then the extension only reads the
+  page — it never stores page content or runs remote code.
 ```
 
 **Permission justification (for review):**
-- `storage`: persist the user's own settings (editor choice, path mappings) locally.
 - `activeTab`: read the current tab's origin from the popup when you open it.
 - `scripting`: inject the inspector into origins you have enabled.
-- `contextMenus`: add "Inspect this element" / "Open this element's source in my editor"
-  to the right-click menu. This grants no additional access to pages, and the items are
-  shown only where the inspector actually runs (localhost plus origins you enabled).
+- `contextMenus`: add "Inspect this element" to the right-click menu. This grants no
+  additional access to pages, and the item is shown only where the inspector actually
+  runs (localhost plus origins you enabled).
 - `sidePanel`: show the coverage result **next to** the page being measured, so the user can
   check a number against the page itself without the panel closing. This grants no additional
   access to pages (the permission carries no user-facing warning), and the panel is opened
   only from the popup.
 - `optional_host_permissions` (`*://*/*`): not granted by default; requested only when
-  you click "Enable on current site" / "Enable on all sites" so deployed apps can be
-  inspected. localhost is covered by a static content script.
-- No remote code. Exactly two kinds of network requests exist, both sent to the user's
-  own local dev server and only when the page is a local dev origin (`looksLocalDev`):
-  (1) "open this file in my editor", carrying a source path and line number, nothing
-  else; (2) fetching a source map the page itself serves, so a bundled position can be
-  mapped back to the original file. Nothing is sent to the developer or to any third party.
+  you press "Inspect this page" on a site for the first time, or turn on "Allow on all
+  sites", so deployed apps can be inspected. localhost is covered by a static content script.
+- No remote code and no network requests. The shipped JS contains no `fetch`,
+  `XMLHttpRequest`, `WebSocket` or `sendBeacon` call. Nothing is stored, so the `storage`
+  permission is not requested.
 
 **Single purpose:** Measure the design values of a web page's UI and check them against the
 design system that page is built on — read the values of the element the user points at
 (colors, spacing, border-radius, typography) and match them against the design tokens found
 on the page. Every feature serves that one purpose: MUI theme auto-detection builds the
 token dictionary from the page itself; the coverage side panel aggregates the same
-per-element measurement over the whole page; the right-click menu and "open in editor"
-reach the element and its source while it is being measured (React dev builds only).
-All inspection is local and read-only, and nothing is sent to the developer or to any
-third party.
+per-element measurement over the whole page; the right-click menu starts the same
+measurement on the element under the pointer. All inspection is local and read-only:
+the extension makes no network requests and stores nothing.
 
-**Data usage disclosure (CWS form):** — v1 は**第三者への送信を一切持たない**
-(BYOK AI 監査を v1 の配線から外したため。issue #11)。以下をそのまま選択・記入する。
+**Data usage disclosure (CWS form):** — 拡張はネットワーク要求を発行せず、何も保存しない。
+以下をそのまま選択・記入する。
 
 - **すべてのカテゴリを「収集しない」** — website content / personally identifiable
   information / authentication information / health / financial and payment /
   personal communications / location / web history / user activity。
-  拡張はページの DOM と computed style を**メモリ内で読むだけ**で、保存も送信もしない。
-  保存するのは利用者自身の設定のみ (`chrome.storage.local`、端末内)。
-- **第三者への送信を一切行わない。** 発行するネットワーク要求は「利用者自身の
-  ローカル開発サーバへ、ソースをエディタで開くよう頼む / source map を取得する」2 種類のみで、宛先は
-  localhost 等に限定される (`SECURITY.md` の監査手順で再現証明できる)。
-  ページの内容・入力値・利用状況は送らない。
+  拡張はページのDOMとcomputed styleをメモリ内で読むだけで、保存も送信もしない。
+- ネットワーク要求を1つも発行しない(`SECURITY.md`の監査手順で、出荷するJSに送信APIが
+  無いことを確かめられる)。
 - Sold to third parties? No. Used for unrelated purposes? No. Used for creditworthiness? No.
 - Privacy policy URL: _(host PRIVACY.md at a public URL and paste it here — see
   `PUBLISHING.md` §2)_
@@ -166,8 +159,9 @@ DomDom Inspector は、web ページの UI 実装を検査するツールです�
   デザインシステムからの逸脱がひと目でわかります。
 - ↑/↓ で親・子要素へ選択を移動。
 - 要素を右クリック →「この要素を検査」でも開始できます (キーボード不要)。
-- エディタで開く: Cmd/Ctrl+クリック (または右クリックメニュー) で要素のソースへ
-  ジャンプ (React の開発ビルドのみ)。
+- Alt+クリックで、その要素を描画したコンポーネントの一覧を表示します。Reactの開発ビルドでは
+  バッジにファイル名と行番号も出ます (表示のみ)。
+- shadow DOMの内側とiframeの中の要素も検査できます。
 
 デザイントークンとの照合 — 設定ゼロ
 - ページが MUI を使っていれば、ThemeProvider からテーマ (palette / spacing /
@@ -191,13 +185,12 @@ DomDom Inspector は、web ページの UI 実装を検査するツールです�
   補足表示されます (デザイン計測自体は React 不要)。
 
 プライバシー
-- テレメトリ・独自サーバー・トラッキングなし。設定はローカル保存のみ。
-- 第三者への送信は一切ありません。バックエンドを持たず、第三者へのネットワーク
-  リクエストを 1 つも発行しません。発行する要求は「自分のローカル開発サーバに
-  エディタでファイルを開くよう頼む / source map を取得する」の 2 種類だけです。
-- localhost の開発サーバはそのまま動作。その他のサイトは「現在のサイトで有効化」
-  した時のみ検査対象になり、その場合もページを読むだけで、ページ内容の保存・
-  リモートコード実行は行いません。
+- テレメトリ・独自サーバー・トラッキングなし。
+- ネットワーク要求を1つも発行せず、何も保存しません。バックエンドも設定項目もありません。
+- localhostはそのまま動作。その他のサイトは、あなたが許可した時のみ
+  検査対象になります。そのサイトで初めて「このページを検査」を押すと、Chromeが読み取りの
+  許可を確認します。その場合もページを読むだけで、ページ内容の保存・リモートコード実行は
+  行いません。
 ```
 
 **単一目的 (Single purpose — 上記英文の対訳。CWS への入力は英文):**
@@ -205,14 +198,11 @@ web ページの UI のデザイン値を計測し、そのページが依拠す
 利用者が指した要素の値 (色 / 余白 / 角丸 / タイポグラフィ) を読み取り、ページから
 見つけたデザイントークンと照合する。全機能がこの単一目的に奉仕する: MUI テーマ自動取得は
 ページ自身からトークン辞書を組み立て、カバレッジ side panel は同じ要素単位の計測を
-ページ全体へ集計し、右クリックメニューとエディタジャンプは計測中の
-要素とそのソースへ到達する (React の開発ビルドのみ)。
-検査はすべてローカルの読み取り専用で、第三者への送信は一切ない。
+ページ全体へ集計し、右クリックメニューはポインタの下の要素で同じ計測を始める。
+検査はすべてローカルの読み取り専用で、拡張はネットワーク要求を発行せず、何も保存しない。
 
-**データ利用の申告 (対訳):** **全カテゴリを「収集しない」**。v1 は第三者への送信を持たず
-(BYOK AI 監査は v1 の配線から外した — issue #11)、ページの DOM と computed style は
-メモリ内で読むだけで保存も送信もしない。端末内に保存するのは利用者自身の設定
-(エディタの選択・パスマッピング) のみ。
+**データ利用の申告 (対訳):** 全カテゴリを「収集しない」。拡張はネットワーク要求を発行せず、
+ページのDOMとcomputed styleはメモリ内で読むだけで、保存も送信もしない。端末内にも何も保存しない。
 「販売しない / 無関係な用途に使わない / 信用調査に使わない」の 3 つにチェック。
 
 ---
@@ -230,7 +220,7 @@ web ページの UI のデザイン値を計測し、そのページが依拠す
 
 - [x] `default_locale: en` + `_locales/en`, `_locales/ja`
 - [x] アイコン 16/32/48/96/128
-- [x] permissions は `storage`/`activeTab`/`scripting`/`contextMenus`/`sidePanel`(host は localhost 静的 + `optional_host_permissions: *://*/*` はユーザー明示許可時のみ)。正当化は SECURITY.md
+- [x] permissions は `activeTab`/`scripting`/`contextMenus`/`sidePanel`(host は localhost 静的 + `optional_host_permissions: *://*/*` はユーザー明示許可時のみ)。正当化は SECURITY.md
 - [ ] デベロッパー登録($5)・ダッシュボードへの入力・送信 (人間の操作。手順は PUBLISHING.md)
 
 ## 将来機能 (このリスティングには含めない)
@@ -239,21 +229,20 @@ Phase 4 (セッションスキャン / UI アーキテクチャ抽出 / 課題�
 Phase 3 の残り (リントエンジン FR-15〜18) は `docs/ROADMAP.md` で管理し、搭載時に
 リスティングを更新する。
 
-**v1 の配線から外してあるもの** (実装は温存 = 到達不能)。掲載文・単一目的・データ申告・
-スクリーンショットのいずれにも含めないこと。再配線して掲載に戻すときは、単一目的と
+v0.5.0で実装を削除したもの(コードはgitの履歴にある)。掲載文・単一目的・データ申告・
+スクリーンショットのいずれにも含めないこと。再導入して掲載に戻すときは、単一目的と
 データ申告も同時に広げる必要がある (審査リスクは上がる):
 
-- コンポーネントツリー / レンダープロファイリング / Page Vitals
-  (`src/render-bundle/` 一式) — v0.4.24 以降は**出荷 JS にも含まれない**
-  (到達不能なだけでなく 1 バイトも載らない。`pnpm check:submission` が実測する)
-- BYOK AI デザイン監査 (`src/aiProviders.ts` / `src/aiPrompt.ts` / `src/aiCost.ts`) —
-  https://github.com/BoxPistols/domdom-inspector/issues/11
+- エディタ連携(要素のソースをエディタで開く機能と、その設定UI)
+- コンポーネントツリー / レンダープロファイリング / Page Vitals / Markdownレポート —
+  再導入の検討はissue #4 / #5
+- BYOK AIデザイン監査 — https://github.com/BoxPistols/domdom-inspector/issues/11
 
 (トークンカバレッジ計測は **side panel として v1 に復帰済み** —
 https://github.com/BoxPistols/domdom-inspector/issues/10 完了。掲載文に含めてある)
 
 **搭載しているもの**: ホバーバッジ (デザイン値 + トークン照合注釈 + 野良値警告) /
-トークンカバレッジ side panel / 右クリックメニュー / エディタジャンプ / ↑↓ 親子ナビ /
+トークンカバレッジのside panel / 右クリックメニュー / ↑↓の親子ナビ / Alt+Clickの描画元一覧 /
 MUI テーマ自動取得 /
 判断の根拠は `docs/assessment-20260802-store-readiness.md` と
 `docs/ROADMAP.md`。

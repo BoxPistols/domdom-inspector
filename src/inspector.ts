@@ -1,10 +1,6 @@
-import { winningRuleRef } from './cssVars';
 import { detectReactOnPage, getParentComponentElement, inspectElement } from './fiber';
 import type { HookState } from './hook';
 import { Overlay } from './overlay';
-import { resolveFirstAuthored } from './openInEditor';
-import { isBundledSource, looksLocalDev } from './source';
-import { resolveSourceAttr } from './sourceAttr';
 import {
   DEFAULT_SETTINGS,
   DEFAULT_STRINGS,
@@ -360,9 +356,8 @@ export class Inspector {
   }
 
   private onIntercept = (event: Event) => {
-    // パネル内クリック / 自前のエディタ起動アンカーは通す (scheme を開かせる)
+    // パネル内クリックは通す
     if (this.overlay.containsTarget(event.target)) return;
-    if (event.target instanceof Element && event.target.closest('[data-domdom-editor]')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     // 通常クリックはページ誤操作の抑止だけ (デザイン検査に専念)。
@@ -372,7 +367,7 @@ export class Inspector {
     // スクロール後 / 選択要素が DOM から消えた後に「別要素のソース」を開く誤答になる。
     // 同一要素でも必ず再計測する (ホバー中のスタイル書き換えを拾う — resync の docstring 参照)
     this.resyncToPointer(me.clientX, me.clientY);
-    // Alt+Click: 描画元 (owner) の一覧を出し、行クリックでそのファイルをエディタで開く。
+    // Alt+Click: 描画元 (owner) の一覧を出す。
     // モード ON のトーストで案内している操作なので、必ずここで応答する
     // (以前はハンドラが無く、preventDefault だけが効いて完全な無反応になっていた)。
     // resync 後も currentInfo が無い (カーソル下に要素が無い等) 場合も黙らない —
@@ -385,9 +380,6 @@ export class Inspector {
       }
       return;
     }
-    // Cmd(Mac)/Ctrl(Win)+Click で該当ソースをエディタで開く (dev の実ソースのみ)
-    if (!me.metaKey && !me.ctrlKey) return;
-    this.openEditorFor(this.currentElement, this.currentInfo);
   };
 
   /**
@@ -399,112 +391,6 @@ export class Inspector {
     this.keyboardNav = false;
     this.navStack = [];
     this.select(element);
-  }
-
-  /** 右クリックメニュー「ソースをエディタで開く」: モード ON を必要としない */
-  openEditorAt(element: Element) {
-    this.openEditorFor(element, inspectElement(element, this.settings.muiSkip));
-  }
-
-  /**
-   * ジャンプ可能ならエディタを開き、**不可なら理由をトーストで言う**。
-   * 黙って何もしないと「押しても無反応」= 一番わかりにくい壊れ方になる。
-   *
-   * 開く手段は 3 段 (上から順に精度が高い):
-   * 1. React dev ビルドの jumpTarget (_debugSource 由来。行番号まで正確)
-   * 2. ソース注釈属性 (data-v-inspector / data-source 等。フレームワーク非依存 —
-   *    Express/EJS でもサーバーが書き出していれば行番号まで開ける)
-   * 3. cascade で勝っている外部 CSS ファイル (行番号は取れない — CSSOM が公開して
-   *    おらず、探すには fetch が要る。送信経路ゼロの提出前提を壊すので選ばない)
-   */
-  private openEditorFor(element: Element | null, info: InspectInfo | null) {
-    const jt = info?.jumpTarget;
-    if (jt && !isBundledSource(jt.fileName)) {
-      this.overlay.openEditor(jt);
-      return;
-    }
-    // **バンドル出力なら source map で元ソースへ戻す** (issue: React 19 対応)。
-    // React 19 は `_debugSource` を削除したので、位置は Owner Stacks から来る =
-    // 必ずバンドル後の座標になる。ここで諦めると **React 19 のアプリでは
-    // ソースジャンプが原理的に一度も成功しない** (実機で確認した状態)。
-    // 送信はローカル開発オリジンのときだけ (他人のサイトへは何も出さない)
-    if (jt && looksLocalDev(location.host)) {
-      // **候補を順に試す。** 先頭が当たりとは限らない (React の共有スタック)
-      const candidates = info?.jumpCandidates?.length ? info.jumpCandidates : [jt];
-      void resolveFirstAuthored(candidates).then((outcome) => {
-        if (outcome.ok) {
-          this.overlay.openEditor(outcome.loc);
-          return;
-        }
-        // **どの層で失敗したかを言う。** 潰すと「バンドル出力です」とだけ出て、
-        // dev サーバが落ちているのか対応が無いのか誰にも分からない (実際に起きた)
-        this.overlay.toast(
-          outcome.reason === 'no-map'
-            ? this.strings.srcMapNoMap
-            : outcome.reason === 'no-mapping'
-              ? this.strings.srcMapNoMapping
-              : outcome.reason === 'library'
-                ? this.strings.srcMapLibrary
-                : this.strings.srcMapNotLocal,
-          8000,
-        );
-        this.reportUnjumpable(element, info);
-      });
-      return;
-    }
-    this.reportUnjumpable(element, info);
-  }
-
-  /**
-   * ソースジャンプの最終段。**黙って終わらせない** —
-   * 注釈属性 → 自オリジンの CSS → 手がかりのコピー、の順で必ず何かを返す。
-   * source map の解決に失敗した経路もここへ合流する。
-   */
-  private reportUnjumpable(element: Element | null, info: InspectInfo | null) {
-    if (element) {
-      const attr = resolveSourceAttr(element, this.settings.sourceAttr);
-      if (attr) {
-        this.overlay.openEditor(attr);
-        return;
-      }
-      const css = winningRuleRef(element);
-      // 自オリジンの CSS だけ自動で開く。CDN 等のクロスオリジンはローカルに実体が
-      // 無い可能性が高く、開けない URL をエディタに投げるより手がかりに回す。
-      // **ビルド出力の CSS も除く** — Next の `/_next/static/chunks/*.css` のような
-      // 生成物はディスク上の編集対象ではない (実機で「存在しません」を出した)
-      if (css?.href && this.isOwnOrigin(css.href) && !isBundledSource(css.href)) {
-        this.overlay.openEditor({ fileName: css.href, lineNumber: 1, columnNumber: 1 });
-        return;
-      }
-      // どの経路でも開けない: 理由 + エディタ側で検索するための手がかりを渡す
-      this.overlay.toastAction(
-        this.explainNoJump(info),
-        this.strings.editorCopyHints,
-        () => void this.overlay.copySearchHints(element, css),
-      );
-      return;
-    }
-    this.overlay.toast(this.explainNoJump(info));
-  }
-
-  /** href が現在のページと同一オリジンか (解釈不能な URL は false) */
-  private isOwnOrigin(href: string): boolean {
-    try {
-      return new URL(href, window.location.href).origin === window.location.origin;
-    } catch {
-      return false;
-    }
-  }
-
-  /** ジャンプできない理由を実状態から選ぶ (取り違えると「理由が嘘」になる) */
-  private explainNoJump(info: InspectInfo | null): string {
-    if (!info) return this.strings.jumpUnresolved;
-    // 素の DOM 要素はソースファイルが原理的に存在しない (production とは別の理由)
-    if (!info.isReact) return this.strings.noSourceDom;
-    if (!info.devMode) return this.strings.jumpProd;
-    // dev だがバンドル出力 (ハッシュ付きチャンク) を指している
-    if (info.jumpTarget) return this.strings.sourceMinified;
-    return this.strings.jumpUnresolved;
   }
 
   /**

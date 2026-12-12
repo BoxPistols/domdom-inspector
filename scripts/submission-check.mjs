@@ -65,8 +65,8 @@ if (zips.length > 1) {
 // ---- ② manifest の中身 ------------------------------------------------------
 // sidePanel は WXT が entrypoints/sidepanel/ を検出して自動で足す (issue #10)。
 // **公式 permissions-list で警告文を持たない** ので、利用者に見える権限表示は増えない
-// (storage / activeTab / scripting / contextMenus と同じ扱い)
-const wantPerms = ['storage', 'activeTab', 'scripting', 'contextMenus', 'sidePanel'];
+// (activeTab / scripting / contextMenus と同じ扱い)
+const wantPerms = ['activeTab', 'scripting', 'contextMenus', 'sidePanel'];
 const perms = manifest.permissions ?? [];
 check(
   'permissions が想定どおり',
@@ -122,14 +122,10 @@ for (const [label, pat] of [
   check(`${label} の長さ (上限 ${LIMIT})`, t.length > 0 && t.length <= LIMIT, `${t.length} 文字`);
 }
 
-// ---- ⑤ 送信経路ゼロ (申告の根拠) -------------------------------------------
-// 4 文書 (SECURITY / PRIVACY / STORE_LISTING / PUBLISHING) が「外部送信なし」を主張している。
-// その根拠が崩れていないかを毎回測る。
-// ネットワーク要求は **1 経路だけ**許す: 「ローカル dev サーバにエディタで開くよう
-// 頼む」要求。0 件を要求すると実現できない機能があり、無制限に許すと申告が嘘になる。
-// **経路が 1 つであること + それが localhost ガードの内側にあること**を実測する
-// (詳細は SECURITY.md / docs/editor-jump-support.md)。
-const ALLOWED_NET_FILE = 'src/openInEditor.ts';
+// ---- ⑤ ネットワーク要求を発行しない (申告の根拠) ---------------------------
+// 4文書 (SECURITY / PRIVACY / STORE_LISTING / PUBLISHING) が「要求を1つも発行しない」と
+// 申告している。ソースと出荷JSの両方を走査し、その根拠が崩れていないかを毎回測る。
+const NET_API = /fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource/;
 
 let netFiles = [];
 try {
@@ -141,81 +137,10 @@ try {
 } catch {
   netFiles = [];
 }
-const extraNet = netFiles.filter((f) => f !== ALLOWED_NET_FILE);
-// **「見つからないから pass」を作らない。** 許可した 1 経路が *存在すること* も要求する。
-// 存在しないのに通るなら、この検査は何も見ていない (実際に一度その状態になった)
 check(
-  `送信 API は ${ALLOWED_NET_FILE} の 1 経路のみ (監査 grep に当たること)`,
-  extraNet.length === 0 && netFiles.includes(ALLOWED_NET_FILE),
-  extraNet.length > 0
-    ? `想定外: ${extraNet.join(', ')}`
-    : netFiles.includes(ALLOWED_NET_FILE)
-      ? `1 経路 (${ALLOWED_NET_FILE})`
-      : `${ALLOWED_NET_FILE} が grep に当たらない — 監査手順が嘘になる`,
-);
-
-// その 1 経路が「ローカル開発オリジンのときだけ」呼ばれること。ガードを外すと
-// 任意のサイトへ要求を出す拡張になり、4 文書の申告が一斉に嘘になる
-let guarded = false;
-try {
-  const overlay = readFileSync('src/overlay.ts', 'utf8');
-  guarded =
-    /looksLocalDev\(/.test(overlay) &&
-    overlay.indexOf('looksLocalDev(') < overlay.indexOf('openViaDevServer(');
-} catch {
-  guarded = false;
-}
-check(
-  '送信経路が looksLocalDev ガードの内側にある (localhost 以外へ出さない)',
-  guarded,
-  guarded ? 'overlay.ts で looksLocalDev → openViaDevServer の順' : 'ガードが見つからない',
-);
-
-// 宛先が既知の launch-editor エンドポイントに限られていること (任意 URL を叩けない)
-let endpointsOnly = false;
-try {
-  const mod = readFileSync(ALLOWED_NET_FILE, 'utf8');
-  const hosts = mod.match(/https?:\/\/[^\s'"`]+/g) ?? [];
-  endpointsOnly =
-    hosts.length === 0 && /__open-in-editor|__nextjs_launch-editor|__open-stack-frame-in-editor/.test(mod);
-} catch {
-  endpointsOnly = false;
-}
-check(
-  '宛先はページ自身のオリジン + 既知エンドポイントのみ (外部ホストの直書き無し)',
-  endpointsOnly,
-  endpointsOnly ? '外部ホストの直書き 0 件' : '外部ホストらしき URL がある',
-);
-
-// ---- ⑤-b 温存実装が出荷 JS に載っていないこと (issue #17) ------------------
-// v1 の配線から外した render/tree 一式は src/render-bundle/ にあり、**誰も import しない**
-// ので bundle に載らない。これを実測で固定する: クラスメソッドは tree-shake されないため、
-// 本体へ 1 メソッド戻すだけで一式が復活する (以前 inspector.js の約 3 割を占めていた)。
-//
-// 目印は **minify を生き延びるもの** (メソッド名 = プロパティ名 / 文字列リテラル) を選ぶ。
-// ローカル関数名は mangle されるので「見つからない」が根拠にならない。
-const DORMANT_MARKERS = [
-  ['showRenderStats', 'src/render-bundle/overlayDebug.ts'],
-  ['showTree', 'src/render-bundle/overlayDebug.ts'],
-  ['render-canvas', 'src/render-bundle/overlayDebugStyles.ts'],
-  ['96,165,250', 'src/render-bundle/heatColor.ts'], // heatColor の青
-];
-
-// **目印が実在することを先に要求する。** 名前が変わって「どこにも無い」状態になったら、
-// この検査は何も見ていないのに緑になる (送信経路の検査で一度その状態を作った反省)
-const missingMarkers = DORMANT_MARKERS.filter(([marker, source]) => {
-  try {
-    return !read(source).includes(marker);
-  } catch {
-    return true;
-  }
-});
-check(
-  '温存実装の目印が render-bundle に実在する (検査が空振りしていないこと)',
-  missingMarkers.length === 0,
-  missingMarkers.length === 0
-    ? `${DORMANT_MARKERS.length} 個すべて実在`
-    : `見つからない: ${missingMarkers.map(([m]) => m).join(', ')}`,
+  'ソースに送信APIの呼び出しが無い',
+  netFiles.length === 0,
+  netFiles.length === 0 ? '0 件' : `想定外: ${netFiles.join(', ')}`,
 );
 
 /** 出荷する JS を全部集める (content script / background / 遅延チャンク) */
@@ -226,17 +151,17 @@ for (const dir of [OUT, join(OUT, 'content-scripts'), join(OUT, 'chunks')]) {
     if (f.endsWith('.js')) shippedJs.push(join(dir, f));
   }
 }
-const leaked = [];
-for (const file of shippedJs) {
-  const body = readFileSync(file, 'utf8');
-  for (const [marker] of DORMANT_MARKERS) {
-    if (body.includes(marker)) leaked.push(`${file.replace(ROOT + '/', '')}: ${marker}`);
-  }
-}
+const shippedBodies = shippedJs.map((file) => [file, readFileSync(file, 'utf8')]);
+// 走査が実物を読めていることを先に確かめる。メッセージ型の文字列は minify されても残るので、
+// これが見つからないなら、下の「0 件」は何も読んでいない結果でしかない
+const readsRealCode = shippedBodies.some(([, body]) => body.includes('inspect-on'));
+const shippedNet = shippedBodies
+  .filter(([, body]) => NET_API.test(body))
+  .map(([file]) => file.replace(ROOT + '/', ''));
 check(
-  `温存実装 (render/tree) が出荷 JS に載っていない (${shippedJs.length} ファイルを走査)`,
-  shippedJs.length > 0 && leaked.length === 0,
-  leaked.length === 0 ? '0 件' : leaked.join(', '),
+  `出荷JSに送信APIが無い (${shippedJs.length} ファイルを走査)`,
+  readsRealCode && shippedNet.length === 0,
+  !readsRealCode ? '出荷JSを読めていない' : shippedNet.length === 0 ? '0 件' : shippedNet.join(', '),
 );
 
 // ---- ⑥ スクリーンショット (実寸を PNG ヘッダから読む) ----------------------

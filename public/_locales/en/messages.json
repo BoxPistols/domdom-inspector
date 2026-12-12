@@ -8,44 +8,11 @@
   "cmdToggleInspect": {
     "message": "Toggle inspect mode"
   },
-  "sectionSite": {
-    "message": "Use on this site"
-  },
-  "sectionModes": {
-    "message": "Modes"
-  },
-  "sectionDev": {
-    "message": "Advanced"
-  },
-  "popupToggleInspect": {
-    "message": "Toggle inspect mode on this tab"
-  },
-  "btnEnableSite": {
-    "message": "Enable on current site…"
-  },
-  "hintEnableSite": {
-    "message": "For deployed/production sites, not just localhost — grants access and starts inspecting right away."
-  },
   "ctxInspectElement": {
     "message": "Inspect this element"
   },
-  "ctxOpenInEditor": {
-    "message": "Open this element’s source in my editor"
-  },
-  "btnAllSitesOn": {
-    "message": "Enable on all sites (once)"
-  },
-  "btnAllSitesOff": {
-    "message": "Revoke all-sites access"
-  },
   "hintAllSites": {
-    "message": "For inspecting many sites in a row. Chrome will warn that the extension can \"read all your data on all websites\" — unavoidable for a tool that inspects any page. Per-site enabling works just as well (no feature difference). Revoke from the same button; already-open tabs need one reload."
-  },
-  "allSitesEnabled": {
-    "message": "Enabled on all sites."
-  },
-  "allSitesRevoked": {
-    "message": "All-sites access revoked."
+    "message": "Skips the per-site permission. Chrome will warn that the extension can read all sites; it only reads the page you inspect, and sends or stores nothing."
   },
   "permDenied": {
     "message": "Permission was not granted."
@@ -53,48 +20,26 @@
   "permError": {
     "message": "The permission request didn't go through — close this popup, open it again, and press the button once more."
   },
-  "siteUnavailable": {
-    "message": "This page (non-http/https or unknown URL) can't be enabled."
-  },
   "siteUnknownUrl": {
-    "message": "This tab does not report a URL (a blob: preview, for example). With all-sites access granted, the inspector can still be injected — press the button to try."
+    "message": "This tab does not report its address. Press the button to try inspecting it."
   },
   "siteBlobNeedsAllSites": {
-    "message": "This tab is a blob: preview. Grant \"Enable on all sites\" above once, then this button injects into it.",
-    "description": "popup: blob: タブで全サイト許可が無いときの理由と解決策 (誤って「http/https 以外」と言わない)"
-  },
-  "siteTarget": {
-    "message": "Target: {origin}"
+    "message": "This tab is a blob: preview. Turn on \"Allow on all sites\" below to inspect it."
   },
   "injectError": {
     "message": "Couldn't start on this page. Reload it and try again."
-  },
-  "shortcutUnset": {
-    "message": "(not set)"
-  },
-  "popupToggleInspectHint": {
-    "message": "Shortcut: {key} / Exit: Esc"
-  },
-  "labelEditor": {
-    "message": "Open source in"
-  },
-  "labelPathMappings": {
-    "message": "Path mappings"
   },
   "helpSummary": {
     "message": "How to use"
   },
   "btnConfigureShortcuts": {
-    "message": "Change toggle shortcuts…"
-  },
-  "hintConfigureShortcuts": {
-    "message": "Opens chrome://extensions/shortcuts, where you can assign or change the key for inspect mode. Chrome leaves a shortcut unassigned when another extension already uses the same keys."
+    "message": "Change the shortcut…"
   },
   "inspectOn": {
-    "message": "Inspect ON — hover to inspect, Esc to exit. ⌘/Ctrl+Click: open in editor / Alt+Click: what rendered this / ↑↓: parent/child"
+    "message": "Inspect ON — hover to inspect, Esc to exit. Alt+Click: what rendered this / ↑↓: parent/child"
   },
   "inspectOnSafe": {
-    "message": "Inspect ON — React production build: no component names or source jump, but design values and token matching work. Esc to exit"
+    "message": "Inspect ON — React production build: component names are not available, but design values and token matching work. Esc to exit"
   },
   "inspectOnNoReact": {
     "message": "Inspect ON — no React on this page. Design values, CSS variable names and grid checks work. Esc to exit"
@@ -106,10 +51,7 @@
     "message": "No further outer element"
   },
   "jumpUnresolved": {
-    "message": "Could not resolve source location (React 19 may need the Babel source plugin)"
-  },
-  "jumpProd": {
-    "message": "Source jump is unavailable on production builds"
+    "message": "Nothing to inspect under the pointer."
   },
   "sourceUnavailable": {
     "message": "source unavailable"
@@ -118,142 +60,19 @@
     "message": "production build (safe mode)"
   },
   "sourceMinified": {
-    "message": "bundled output · run a dev build to jump"
-  },
-  "editorHint": {
-    "message": "⌘/Ctrl+Click to open in editor"
-  },
-  "editorOpening": {
-    "message": "Sent to your editor: {file}"
-  },
-  "editorNotOpened": {
-    "message": "If nothing opened, your editor may not be installed or its URL scheme is not registered."
-  },
-  "editorCopyPath": {
-    "message": "Copy path"
-  },
-  "editorPathCopied": {
-    "message": "Path copied"
+    "message": "bundled output"
   },
   "ownerPanelTitle": {
-    "message": "Rendered by (click to open editor)"
+    "message": "Rendered by"
   },
   "chainEmpty": {
     "message": "Nothing to show — this element has no React owner (plain DOM, or a production build with names stripped)."
-  },
-  "noSourceDom": {
-    "message": "No source location found — not a React dev build, no source annotation attribute (data-source etc.), and no same-origin CSS to open."
-  },
-  "renderOn": {
-    "message": "Render viz ON — re-rendered elements flash (blue→red = more frequent) / R: record / toggle again to exit"
-  },
-  "renderOnNoDev": {
-    "message": "Render viz ON — no dev build detected, timing unavailable (flash only)"
-  },
-  "renderOff": {
-    "message": "Render viz OFF"
-  },
-  "ctrlTitle": {
-    "message": "Render viz"
-  },
-  "ctrlRecord": {
-    "message": "Record"
-  },
-  "ctrlStop": {
-    "message": "Stop"
-  },
-  "ctrlRecording": {
-    "message": "REC"
   },
   "inspectPill": {
     "message": "Inspecting — Esc to exit"
   },
   "inspectPillClose": {
     "message": "Exit inspect mode"
-  },
-  "treeOn": {
-    "message": "Component tree ON — hover a row to highlight, hover the page to locate it. Esc to close"
-  },
-  "treeOnSafe": {
-    "message": "Component tree ON — no dev build detected, names are estimated"
-  },
-  "treeOff": {
-    "message": "Component tree OFF"
-  },
-  "treeTitle": {
-    "message": "Component tree"
-  },
-  "recordStart": {
-    "message": "Recording — interact to trigger re-renders, press R to stop and see the ranking"
-  },
-  "statsTitle": {
-    "message": "Re-render ranking ({n} screen updates)"
-  },
-  "statsColsSupported": {
-    "message": "Hover a row for why it re-rendered (state / props / parent)"
-  },
-  "statsColsUnsupported": {
-    "message": "Production build: render counts and causes are exact, timings need a dev build"
-  },
-  "statsEmpty": {
-    "message": "No re-renders were recorded"
-  },
-  "statsSummary": {
-    "message": "{renders} renders · {wasted} wasted · {ms}ms self time"
-  },
-  "statsWastedHint": {
-    "message": "wasted = re-rendered by a parent with identical props → React.memo candidate"
-  },
-  "statsColComponent": {
-    "message": "component"
-  },
-  "statsColRenders": {
-    "message": "renders"
-  },
-  "statsColWasted": {
-    "message": "wasted"
-  },
-  "statsColMs": {
-    "message": "self ms"
-  },
-  "statsCopy": {
-    "message": "Copy AI report"
-  },
-  "statsCopied": {
-    "message": "Report copied — paste it into your AI assistant to start the analysis"
-  },
-  "statsCopyFail": {
-    "message": "Copy failed — clipboard is unavailable on this page"
-  },
-  "vitalsTitle": {
-    "message": "Page vitals"
-  },
-  "vitalsLongTasks": {
-    "message": "long tasks"
-  },
-  "causeState": {
-    "message": "own state (useState/useReducer)"
-  },
-  "causeProps": {
-    "message": "props changed"
-  },
-  "causeParent": {
-    "message": "parent re-render (wasted)"
-  },
-  "causeMount": {
-    "message": "mount"
-  },
-  "causeOther": {
-    "message": "context/other"
-  },
-  "changedPropsHint": {
-    "message": "last changed props: {list}"
-  },
-  "changedHooksHint": {
-    "message": "last changed hooks: {list}"
-  },
-  "panelClose": {
-    "message": "Close"
   },
   "dsColor": {
     "message": "text color"
@@ -298,62 +117,8 @@
     "message": "MUI theme detected — color tokens: {colors} / size tokens: {sizes}",
     "description": "Toast when the MUI theme is auto-extracted (FR-14). {colors}/{sizes} are counts."
   },
-  "treeUnavailableProd": {
-    "message": "Component tree needs a development build — this page is a production build, where React strips component names. Design measurement and token matching still work."
-  },
-  "hintEditorUsage": {
-    "message": "While inspecting, ⌘/Ctrl+Click an element to open its source, or use the right-click menu. Resolution order: React dev build source, then a source annotation attribute (works on any framework), then the same-origin CSS file that styles the element. If none applies, the extension explains why and offers copyable search hints. The editor you pick must be installed."
-  },
-  "editorCustom": {
-    "message": "Custom URL…"
-  },
-  "labelCustomTemplate": {
-    "message": "Custom editor URL"
-  },
-  "hintCustomTemplate": {
-    "message": "Placeholders: {file} (absolute path, leading slash included), {line}, {column}."
-  },
-  "hintPathMappings": {
-    "message": "One per line, <code>from=to</code>, optionally scoped with <code> @ origin</code> (substring match). Needed when the path the browser reports is not the path on your disk — e.g. Next.js reports project-relative paths like /src/app/page.tsx, so map <code>/src=/Users/me/myapp/src @ localhost:3000</code>. The first matching prefix wins."
-  },
-  "modeNotEnabledHere": {
-    "message": "Not enabled on this site yet — use \"Enable on current site…\" above first. (localhost works without this.)"
-  },
   "modeNotInspectable": {
     "message": "This page can't be inspected (not an http/https page)."
-  },
-  "editorCopyHints": {
-    "message": "Copy search hints"
-  },
-  "editorHintsCopied": {
-    "message": "Search hints copied — paste into your editor’s search"
-  },
-  "labelSourceAttr": {
-    "message": "Source annotation attribute"
-  },
-  "hintSourceAttr": {
-    "message": "For non-React pages: if the server annotates elements with a source attribute (value like path:line), the extension opens it. Common conventions (data-v-inspector, data-source, data-inspector-*) are always read; put your own attribute name here."
-  },
-  "editorNeedsMapping": {
-    "message": "{path} is a project-relative path, so the editor cannot find it. Open the popup → Advanced → Path mappings and add: {mapping}"
-  },
-  "editorCopyMapping": {
-    "message": "Copy the line"
-  },
-  "editorMappingCopied": {
-    "message": "Copied — paste it into Path mappings and replace the placeholder with your project path"
-  },
-  "hintRootCandidates": {
-    "message": "Detected from the inspected page. Click to insert a line, then check it points at your project (the extension cannot read your disk, so it cannot verify this)."
-  },
-  "editorRemoteSource": {
-    "message": "Source is at {path} in that site’s project — not on this computer, so it cannot be opened."
-  },
-  "editorTildePath": {
-    "message": "The path mapping contains “~”, which editors do not expand — the open will always fail. In the popup → Advanced → Path mappings, replace ~ with the full absolute path (e.g. /Users/you/…)."
-  },
-  "editorOpenedViaDevServer": {
-    "message": "Asked the dev server to open it. If nothing opened, its terminal will say why."
   },
   "panelTitle": {
     "message": "Token coverage"
@@ -381,15 +146,6 @@
   },
   "panelAgeHours": {
     "message": "{n} h ago"
-  },
-  "panelFactElements": {
-    "message": "Elements measured"
-  },
-  "panelFactTokens": {
-    "message": "Tokens in the dictionary"
-  },
-  "panelTokenCounts": {
-    "message": "{colors} colors · {sizes} sizes"
   },
   "panelNoteTruncated": {
     "message": "Measurement stopped early, so these counts describe part of this page, not the whole page."
@@ -538,31 +294,16 @@
   "panelHighlightStale": {
     "message": "These numbers are not from the page you are looking at, so highlighting is off."
   },
-  "editorCopySetup": {
-    "message": "Copy the setup command"
+  "popupInspect": {
+    "message": "Inspect this page"
   },
-  "editorSetupCopied": {
-    "message": "Copied. Run it, then restart your dev server."
+  "popupReady": {
+    "message": "Ready on this page."
   },
-  "editorDevServerSent": {
-    "message": "Asked the dev server for {ref}"
+  "popupNeedsGrant": {
+    "message": "First time on this site: Chrome will ask for permission to read it."
   },
-  "hintEditorSetup": {
-    "message": "Editor not opening? The dev server decides which editor to launch, and it needs to be told once. Copy the command, run it, then restart your dev server."
-  },
-  "editorSetupCopyFailed": {
-    "message": "Could not copy. Select the command in the README instead."
-  },
-  "srcMapNoMap": {
-    "message": "Could not fetch the source map for that bundle — the dev server may not be running."
-  },
-  "srcMapNoMapping": {
-    "message": "The source map has no entry for that position, so the original line is unknown."
-  },
-  "srcMapNotLocal": {
-    "message": "The original file is a virtual path, so its location on disk is unknown."
-  },
-  "srcMapLibrary": {
-    "message": "The position maps into library code, not your own source — React kept no owner stack for this element."
+  "labelAllSites": {
+    "message": "Allow on all sites"
   }
 }

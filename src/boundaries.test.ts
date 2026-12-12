@@ -21,9 +21,6 @@ const DESIGN_PATH = [
   'overlayFormat',
   'designScan',
   'coverage',
-  'aiPrompt',
-  'aiProviders',
-  'aiCost',
   // カバレッジ画面のビューモデル (issue #10)。純ロジックなので同じ契約に入れる。
   // **`scanClient` は入れない** — browser.* を使う拡張ページ専用の配線で、
   // design 計測の純ロジックではない (その旨は当該ファイルのヘッダに明記してある)

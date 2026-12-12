@@ -11,6 +11,54 @@ CWS は同一バージョンの再アップロードを拒否するため、公�
 
 ---
 
+## 0.5.0 (2026-12-13) — エディタ連携と、配線から外していた実装を削除する
+
+製品を「ホバーした要素のデザイン値を計測し、ページのトークンと照合する」ことに絞った。
+拡張はネットワーク要求を1つも発行しなくなり、何も保存しなくなった。
+
+**エディタ連携を削除した。** 無くなったもの:
+
+- クリックで要素のソースをエディタで開く機能と、右クリックメニューの「ソースをエディタで開く」
+- popupの「高度な設定」(エディタの選択、カスタムURL、ソース注釈属性、パスの対応表、
+  ルート候補、設定コマンドのコピー)
+- source mapの取得
+- `src/openInEditor.ts` / `src/editor.ts` / `src/sourceMap.ts` / `src/sourceAttr.ts` /
+  `src/sourceRoots.ts` / `src/mappings.ts` / `src/devServerSetup.ts` /
+  `scripts/verify-editor-jump.mjs` / `e2e/editor-jump-matrix.spec.ts`
+
+理由: AIエージェントで開発する現場ではエディタへ飛ぶ用途が薄い。この機能だけのために、
+設定UI、ネットワーク要求2種類、文言35件、ページから任意のパスを開かせる攻撃面を抱えていた。
+Alt+Clickの描画元リストと、Reactの開発ビルドでのファイル名と行番号の表示は残る(表示のみ)。
+
+**ネットワーク要求が無くなった。** 出荷JSに`fetch` / `XMLHttpRequest` / `WebSocket` /
+`sendBeacon`が無い。「ローカル開発サーバ宛ての2種類の要求」という申告は、
+`SECURITY.md` / `PRIVACY.md` / `STORE_LISTING.md` / `PUBLISHING.md` / README(ja/en)のすべてで
+「要求を発行しない」に直した。
+
+**配線から外して残していた実装を削除した。** コードはgitの履歴にある。再導入の検討は
+issue #4 / #5 / #11に残る。
+
+- `src/render-bundle/`一式(コンポーネントツリー、レンダープロファイリング、Page Vitals、
+  Markdownレポート)
+- BYOK AI監査(`src/aiProviders.ts` / `src/aiPrompt.ts` / `src/aiCost.ts`)
+
+**`storage`権限を外した。** 設定項目が無くなり、何も保存しない。権限は`activeTab` /
+`scripting` / `contextMenus` / `sidePanel`と`optional_host_permissions: *://*/*`。
+
+**popupを作り直した。** 部品は次の5つ。
+
+- 対象ページの表示(ホスト名と状態の1行)
+- 主ボタン「Inspect this page / このページを検査」。未許可のサイトでは、同じボタンが
+  Chromeの許可確認から検査の開始までを行う。以前の「Enable on current site… /
+  現在のサイトで有効化…」と「Toggle inspect mode」を1つにまとめた
+- 「Open coverage panel / カバレッジのパネルを開く」
+- スイッチ「Allow on all sites / すべてのサイトで使う」(以前の「Enable on all sites (once)」ボタン)
+- 「How to use / 使い方」
+
+**右クリックメニューは「Inspect this element / この要素を検査」の1項目になった。**
+
+---
+
 ## 0.4.42 (2026-08-22) — 提出前の申告整合と、赤いままだった CI の修復
 
 出荷 JS は 0.4.41 から**無変更** (docs / CI / テストのみ)。CWS へ提出する版。

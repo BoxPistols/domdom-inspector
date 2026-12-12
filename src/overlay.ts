@@ -1,8 +1,5 @@
 import { isColorValue } from './designStyle';
-import { buildEditorUrl, formatSourceRef, needsPathMapping, resolvedPath } from './editor';
-import { devServerPath, openViaDevServer } from './openInEditor';
-import { isBundledSource, looksLocalDev, suggestMapping } from './source';
-import { buildSearchHints } from './sourceAttr';
+import { isBundledSource } from './source';
 import { el } from './overlayDom';
 import {
   clampBadgePosition,
@@ -37,26 +34,6 @@ export interface OverlaySurfaceHost {
   strings(): UiStrings;
   toast(message: string, ms?: number): void;
 }
-
-/**
- * ディスク上の絶対パスか。**スキームで直接開ける条件**で、これが真なら dev サーバも
- * パスの対応表も要らない。URL / プロジェクト相対 / `~` 始まりは偽。
- */
-export function isAbsoluteLocalPath(fileName: string): boolean {
-  if (!fileName.startsWith('/')) return false;
-  if (fileName.startsWith('//')) return false;
-  // 配信パス (`/src/App.tsx` 等) は「サイト上の絶対」であってディスク上の絶対ではない。
-  // 実在しうる root 直下のディレクトリ名で判定する (source map が返すのはこの形)
-  return /^\/(?:Users|home|Volumes|opt|srv|data|workspace|private|tmp|var)\//.test(fileName);
-}
-
-/**
- * エディタ起動の成否を判定するまでの猶予。外部アプリが立ち上がればページは blur するので、
- * この時間内に blur も visibilitychange も来なければ「開かなかった」と見なす。
- * 短すぎると起動が遅いエディタで誤検知し、長すぎると気づくのが遅れる。
- */
-const EDITOR_LAUNCH_GRACE_MS = 1200;
-
 
 export class Overlay {
   private host: HTMLElement | null = null;
@@ -134,7 +111,7 @@ export class Overlay {
     this.badge = el('div', 'badge');
     this.panel = el('div', 'panel');
     this.toastEl = el('div', 'toast');
-    // AT にも届くように。トーストは唯一の状態通知 (モード ON/OFF・エディタ起動の結果) なので
+    // AT にも届くように。トーストは唯一の状態通知 (モード ON/OFF・テーマの検出) なので
     // 視覚だけに載せない。aria-live は要素が先に存在している必要があるためここで付ける
     this.toastEl.setAttribute('role', 'status');
     this.toastEl.setAttribute('aria-live', 'polite');
@@ -255,10 +232,7 @@ export class Overlay {
     // React 要素は file:line (最重要のジャンプ先) を必ず独立行で表示。
     // 非 React (素の DOM) はソースが存在しないので file 行は出さず design を主情報にする。
     if (info.isReact) {
-      const fileEl = el('span', 'file', file);
-      // 実ソースにジャンプ可能な時だけ操作ヒントを添える
-      if (canJump) fileEl.append(el('span', 'ehint', ` · ${this.strings.editorHint}`));
-      this.badge.append(fileEl);
+      this.badge.append(el('span', 'file', file));
     }
 
     // デザイン情報 (computed style): compact 以外で表示。
@@ -383,21 +357,6 @@ export class Overlay {
       const jumpable = !!entry.source && !isBundledSource(entry.source.fileName);
       if (entry.source && jumpable) {
         file.textContent = `${entry.source.fileName.split('/').pop()}:${entry.source.lineNumber}`;
-        row.classList.add('jumpable');
-        const source = entry.source;
-        const activate = () => {
-          this.openEditor(source);
-          this.hideChainPanel();
-        };
-        row.addEventListener('click', activate);
-        // マウス専用にしない: Tab で行に到達でき、Enter/Space で同じ操作ができる
-        row.tabIndex = 0;
-        row.setAttribute('role', 'button');
-        row.addEventListener('keydown', (e) => {
-          if (e.key !== 'Enter' && e.key !== ' ') return;
-          e.preventDefault();
-          activate();
-        });
       } else if (entry.source) {
         file.textContent = this.strings.sourceMinified;
       }
@@ -423,192 +382,6 @@ export class Overlay {
   hideAll() {
     this.hideHighlight();
     this.hideChainPanel();
-  }
-
-  /**
-   * エディタを開く唯一の実装。MAIN world は `browser.*` を使えないため
-   * `a[href="cursor://…"]` を生成して click する。
-   *
-   * `window.location.href = url` は使わない: スキーム未登録のとき**ページ遷移として扱われて
-   * 現在の画面を失う**ことがあり、検査中に押した結果ページが飛ぶのは回復不能な事故になる。
-   * アンカーには data-domdom-editor を付け、インスペクタのクリック抑止を素通りさせる。
-   */
-  openEditor(loc: { fileName: string; lineNumber: number; columnNumber: number }) {
-    // **本線は dev サーバ経由。** そのサーバは自分がプロジェクトなのでルートを知っており、
-    // 相対パスを渡すだけで開ける = 利用者の設定が要らない (Vue DevTools と同じ方式)。
-    // ローカル開発オリジンのときだけ試し、それ以外へは 1 バイトも出さない。
-    // 開けなければ従来のスキーム経路へ落ちる (dev サーバを持たない構成のため)
-    // **判定材料は呼び出し時点で捕まえる。** 非同期の続きで location を読み直すと、
-    // その間に変わった状態を見てしまう (テストでも実ページの遷移でも起きる)
-    const host = typeof location !== 'undefined' ? location.host : '';
-    const origin = typeof location !== 'undefined' ? location.origin : '';
-    // **絶対パスが手元にあるなら dev サーバを経由しない。**
-    //
-    // dev サーバ経由は「ブラウザは絶対パスを知り得ない」ことへの対策だった。しかし
-    // source map から**元ファイルの絶対パス**が得られるようになったので、その前提は
-    // もう成り立たない。そして dev サーバ経由には利用者側の設定が要る:
-    // `LAUNCH_EDITOR` (Vite) と `REACT_EDITOR` (Next) の両方 + エディタ名が
-    // `launch-editor` の一覧に無ければ shim。**絶対パスがあるならスキームで直接開ける** =
-    // 設定ゼロ。よってこちらを先に使う (2026-08-17)。
-    //
-    // 相対パスしか無いとき (source map が引けない構成) は従来どおり dev サーバへ。
-    // そのときだけ設定が要る、という形にする
-    if (isAbsoluteLocalPath(loc.fileName)) {
-      this.openEditorViaScheme(loc, host);
-      return;
-    }
-    if (looksLocalDev(host)) {
-      void openViaDevServer(origin, loc).then((opened) => {
-        if (opened) {
-          // **「開いた」とは言えない。** dev サーバ (Vite の launch-editor-middleware) は
-          // `launch()` の完了を待たず同期的に `res.end()` するので、**起動に失敗しても
-          // 200 が返る**。実測: `EDITOR="code --wait"` (git 用の一般的な設定) だと
-          // launch-editor は値をシェル解釈せず 1 コマンド名として spawn するため
-          // ENOENT で落ち、理由は dev サーバのログにだけ出る。
-          //
-          // よって (1) 成功と断定しない (2) **空振りしたときの逃げ道を同じトーストに置く**。
-          // 以前はここで成功扱いにしていたため、実際には動くスキーム起動へ二度と
-          // 到達しなかった (押しても何も起きないまま、原因も分からない状態になる)。
-          // **成否を推測しない。** 実測 (2026-08-16) で判定材料が両方とも使えない:
-          //  - サーバは launch-editor の完了を待たず `res.end()` するので 200 は常に返る
-          //  - フォーカス移動での検知も当てにならない。同じ操作を 3 回測って
-          //    2.61 秒 / 8.61 秒 / **10 秒以内に来ない**。ファイルが既に開いていると
-          //    `-r` (ウィンドウ再利用) はウィンドウを前面に出さないため
-          //    → 猶予を何秒に置いても「成功を失敗と誤判定する」側に倒れる
-          //
-          // よって**渡した内容だけを言う**。これは常に真で、しかも
-          // 「dev サーバの基準フォルダとパスがズレている」ケースを利用者が
-          // その場で見分けられる唯一の材料でもある。
-          // 直し方は popup の常設ブロック (畳まれた「高度な設定」内) に置く —
-          // 見つけられる場所にあり、嘘をつかない
-          this.toast(
-            this.strings.editorDevServerSent.replace(
-              '{ref}',
-              `${devServerPath(loc.fileName)}:${loc.lineNumber}`,
-            ),
-          );
-        } else {
-          this.openEditorViaScheme(loc, host);
-        }
-      });
-      return;
-    }
-    this.openEditorViaScheme(loc, host);
-  }
-
-  /**
-   * OS のスキーム (`cursor://file…`) で開く従来経路。**絶対パスしか受けない**ため、
-   * ブラウザが知り得ない情報 (プロジェクトのディスク上の位置) を利用者に設定させる
-   * 必要がある。dev サーバ経路が使えないときだけここへ来る。
-   */
-  /**
-   * 外部アプリが起動したかを**猶予内の離脱で観測する**。
-   *
-   * エディタが起動すると OS がそちらへフォーカスを移すのでページは blur する。
-   * 成否を直接取れない経路 (スキーム起動 / dev サーバ依頼) 共通の唯一の手がかり。
-   * **イベント受信時にフラグへ残し、遅延側はフラグだけで判断する** — 遅延の中で
-   * `document.hasFocus()` を読み直すと、その間に別の理由で変わった状態を見てしまう。
-   */
-  private watchLaunch(graceMs: number, onNotLaunched: () => void) {
-    let leftPage = false;
-    const mark = () => {
-      leftPage = true;
-    };
-    window.addEventListener('blur', mark, { once: true });
-    document.addEventListener('visibilitychange', mark, { once: true });
-    setTimeout(() => {
-      window.removeEventListener('blur', mark);
-      document.removeEventListener('visibilitychange', mark);
-      if (!leftPage) onNotLaunched();
-    }, graceMs);
-  }
-
-  private openEditorViaScheme(
-    loc: { fileName: string; lineNumber: number; columnNumber: number },
-    host: string,
-  ) {
-    // **ここが「エディタへ送る」唯一の出口。** 開けないと分かっているものは
-    // ここで止める — 呼び出し側 (React の jumpTarget / ソース注釈属性 / CSS) が
-    // 増えるたびに同じ判定を書き忘れ、実機で「存在しません」を繰り返し出した。
-    // 生成物 (バンドル出力) はディスク上の編集対象ではない
-    if (isBundledSource(loc.fileName)) {
-      this.toast(this.strings.sourceMinified);
-      return;
-    }
-    // **「~」入りのパスを送らない。** エディタの scheme URL は ~ を展開せず文字どおりに
-    // 扱うため必ず「存在しません」になる (実機で発生 — 対応表に ~ を書くのは自然な間違い)。
-    // 拡張は home ディレクトリを知れないので展開はできず、直し方を言うところまで
-    if (/^\/?~/.test(resolvedPath(this.settings, loc))) {
-      this.toast(this.strings.editorTildePath, 10000);
-      return;
-    }
-    // **プロジェクト相対のまま送らない。** エディタの scheme URL は絶対パスしか受けず、
-    // 開いている作業フォルダは解決に使われないため必ず失敗する。
-    if (needsPathMapping(this.settings, loc)) {
-      const path = resolvedPath(this.settings, loc);
-      // **対処を促してよいのは、その人が対処できるときだけ。** この拡張は Store で
-      // 配るので、利用者は他人のサイトを見に来た人でありうる。そこで
-      // 「ローカルの絶対パスを設定してください」と出しても実行できる人がいない
-      // (ソースがそのマシンに無い)。自分の開発環境のときだけ設定へ誘導する
-      if (looksLocalDev(host)) {
-        const line = suggestMapping(path, host);
-        this.toastAction(
-          this.strings.editorNeedsMapping.replace('{path}', path).replace('{mapping}', line),
-          this.strings.editorCopyMapping,
-          () => void this.copyToClipboard(line, this.strings.editorMappingCopied),
-        );
-      } else {
-        this.toast(this.strings.editorRemoteSource.replace('{path}', path), 6000);
-      }
-      return;
-    }
-    const url = buildEditorUrl(this.settings, loc);
-    const ref = formatSourceRef(this.settings, loc);
-
-    // 離脱の観測は watchLaunch に集約 (dev サーバ経路と同じ手)
-    this.watchLaunch(EDITOR_LAUNCH_GRACE_MS, () => {
-      // 何も起きなかった = エディタ未インストール / scheme 未登録の可能性。
-      // 黙って終わらせず、手で辿れるパスとコピー導線を出す
-      this.toastAction(
-        `${this.strings.editorNotOpened} ${ref}`,
-        this.strings.editorCopyPath,
-        () => void this.copyToClipboard(ref, this.strings.editorPathCopied),
-      );
-    });
-
-    try {
-      const a = document.createElement('a');
-      a.href = url;
-      a.setAttribute('data-domdom-editor', '1');
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => a.remove(), 0);
-    } catch {
-      // scheme を開けない環境。下のフォールバックで拾う
-    }
-    // 「開いています」と断定しない (成否が取れないため)。送った先と場所だけ言う
-    this.toast(this.strings.editorOpening.replace('{file}', ref));
-  }
-
-  /**
-   * どの経路でも開けなかったとき、エディタ側で検索するための手がかりをコピーする
-   * (セレクタ / クラス / テキスト / 勝っている CSS の所在)。「開けません」で
-   * 終わらせない — 探す起点だけは必ず渡す。
-   */
-  copySearchHints(element: Element, css: { href: string | null; selector: string } | null) {
-    return this.copyToClipboard(buildSearchHints(element, css), this.strings.editorHintsCopied);
-  }
-
-  /** クリップボードへコピーし、結果をトーストで返す (失敗を黙らせない) */
-  private async copyToClipboard(text: string, okMessage: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      this.toast(okMessage);
-    } catch {
-      // 権限やフォーカスで失敗しうる。文字列は操作可能なトーストに残っているので選択できる
-      this.toast(this.strings.statsCopyFail, 4000);
-    }
   }
 
   /** ハイライト用の面を遅延生成する (使わないページに DOM を増やさない) */
@@ -744,76 +517,13 @@ export class Overlay {
     this.paintHighlight(this.highlightLayer);
   }
 
-  // ---- 温存サーフェス (render ヒートマップ / 統計 / 記録コントロール / ツリー) の描画は
-  //      `render-bundle/overlayDebug.ts` へ分離した (issue #17)。クラスメソッドは
-  //      tree-shake されないため、ここに置くと到達不能なまま出荷 JS に載り続ける。
-
   toast(message: string, ms = 2600) {
     this.ensureMounted();
-    // 前回の操作可能トーストの残骸 (ボタン / pointer-events) を必ず落とす
-    this.toastEl.classList.remove('interactive');
     this.toastEl.textContent = message;
     this.toastEl.style.display = 'block';
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {
       this.toastEl.style.display = 'none';
     }, ms);
-  }
-
-  /**
-   * 操作できるトースト (本文 + ボタン 1 つ)。押せる要素を出すので既定より長く出す。
-   * ハイライト枠やバッジと違い pointer-events を有効にする必要があるため class で切り替える。
-   */
-  /**
-   * 操作を求めるトースト。**自動では消さない。**
-   *
-   * 以前は 9〜14 秒で消していたが、トーストは画面下中央に固定で出るため、要素から
-   * ボタンまでポインタを運ぶ間に消えてしまい**押せなかった** (実機の報告)。
-   * 押させたいものを時間で消すのは、操作を求めておいて取り上げるのと同じ。
-   *
-   * 代わりに閉じる手段を 2 つ置く: ボタンを押す / ✕ を押す。
-   * (`hideAll` と Esc でも消えるので、画面に居座り続けることはない)
-   */
-  toastAction(message: string, actionLabel: string, onAction: () => void) {
-    this.ensureMounted();
-    this.toastEl.classList.add('interactive');
-    this.toastEl.replaceChildren();
-    this.toastEl.append(el('span', 'tmsg', message));
-    const button = el('button', undefined, actionLabel) as HTMLButtonElement;
-    button.type = 'button';
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      onAction();
-      // 押したら役目は終わり。結果は onAction 側が別のトーストで伝える
-      this.hideToast();
-    });
-    const close = el('button', 'tx', '✕') as HTMLButtonElement;
-    close.type = 'button';
-    close.title = this.strings.panelClose;
-    close.setAttribute('aria-label', this.strings.panelClose);
-    close.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.hideToast();
-    });
-    this.toastEl.append(button, close);
-    this.toastEl.style.display = 'block';
-    // **タイマーを張らない。** 前回の自動消去が残っていたら止める
-    clearTimeout(this.toastTimer);
-    this.toastTimer = undefined;
-  }
-
-  /** トーストを閉じる (操作可能トーストの後始末も含む) */
-  hideToast() {
-    clearTimeout(this.toastTimer);
-    this.toastTimer = undefined;
-    if (!this.toastEl) return;
-    this.toastEl.style.display = 'none';
-    this.toastEl.classList.remove('interactive');
-  }
-
-  /** 操作可能トーストが出ているか (Esc の消費判断に使う) */
-  hasInteractiveToast(): boolean {
-    return !!this.toastEl && this.toastEl.classList.contains('interactive')
-      && this.toastEl.style.display === 'block';
   }
 }

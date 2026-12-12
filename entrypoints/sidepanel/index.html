@@ -70,7 +70,7 @@
       .head h1 { margin: 0 0 2px; font-size: 13px; letter-spacing: 0.01em; }
       .target {
         display: flex; flex-wrap: wrap; gap: 4px 8px;
-        font-size: 11.5px; color: var(--muted);
+        font-size: 12px; color: var(--muted);
         overflow-wrap: anywhere;
       }
       .target .sep { opacity: 0.5; }
@@ -84,7 +84,7 @@
         border-radius: 8px;
         border: 1px solid var(--border);
         background: var(--surface);
-        font-size: 11.5px;
+        font-size: 12px;
         color: var(--text);
       }
       .banner.warn {
@@ -118,12 +118,12 @@
 
       .block { margin-top: 14px; }
       .block h2 {
-        margin: 0 0 6px; font-size: 11px; font-weight: 700;
+        margin: 0 0 6px; font-size: 12px; font-weight: 700;
         text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
       }
 
       /* ③ 但し書き。数字より上に置き、影響先を印で示す */
-      .notes { margin: 0; padding: 0; list-style: none; font-size: 11.5px; }
+      .notes { margin: 0; padding: 0; list-style: none; font-size: 12px; }
       .notes li {
         display: flex; gap: 6px; align-items: baseline;
         padding: 5px 8px; margin-bottom: 4px;
@@ -131,7 +131,7 @@
       }
       .notes .tags { flex: none; display: inline-flex; gap: 3px; }
       .tag {
-        font-size: 9.5px; font-weight: 700; letter-spacing: 0.03em;
+        font-size: 12px; font-weight: 700; letter-spacing: 0.03em;
         padding: 0 4px; border-radius: 3px;
         background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
       }
@@ -139,21 +139,21 @@
       /* ④ 率の表。**率は必ず実数と同じ行に出る** */
       .rates { width: 100%; border-collapse: collapse; font-size: 12px; }
       .rates th {
-        text-align: right; font-size: 10px; font-weight: 700; color: var(--muted);
+        text-align: right; font-size: 12px; font-weight: 700; color: var(--muted);
         text-transform: uppercase; letter-spacing: 0.03em; padding: 0 0 4px;
       }
       .rates th:first-child { text-align: left; }
       .rates td { padding: 4px 0; border-top: 1px solid var(--border); vertical-align: baseline; }
       .rates td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
       .rates .pct { font-weight: 700; }
-      .rates .counts { color: var(--muted); font-size: 11px; margin-left: 4px; }
+      .rates .counts { color: var(--muted); font-size: 12px; margin-left: 4px; }
       .rates .none { color: var(--muted); }
       /* 低サンプルは率の隣で言う (脚注にしない) */
-      .rates .low { color: var(--warn-text); font-size: 10px; margin-left: 4px; }
-      .legend { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
+      .rates .low { color: var(--warn-text); font-size: 12px; margin-left: 4px; }
+      .legend { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
       /* ⑤ 総合は小さく */
-      .overall { margin: 12px 0 0; font-size: 11.5px; color: var(--muted); }
+      .overall { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
       .overall b { color: var(--text); font-variant-numeric: tabular-nums; }
 
       /* ⑥ 直すと効く値 */
@@ -171,18 +171,18 @@
       /* 「ページ上で示す」= 率の隣に置く検算の手段。副次操作なので軽い見た目にする */
       .offenders .showBtn {
         width: auto; flex: none; margin: 0; padding: 2px 8px;
-        font-size: 11px; border-radius: 999px;
+        font-size: 12px; border-radius: 999px;
         background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
       }
       .offenders .showBtn:disabled { color: var(--muted); }
-      .offenders .near { display: block; color: var(--muted); font-size: 11px; }
-      .empty { padding: 6px 0; font-size: 11.5px; color: var(--muted); }
+      .offenders .near { display: block; color: var(--muted); font-size: 12px; }
+      .empty { padding: 6px 0; font-size: 12px; color: var(--muted); }
 
       /* ⑦ 天井の表明 */
       .ceiling {
         margin: 14px 0 0; padding: 8px 10px;
         border-radius: 6px; border: 1px dashed var(--border);
-        font-size: 11px; color: var(--muted);
+        font-size: 12px; color: var(--muted);
       }
     </style>
   </head>

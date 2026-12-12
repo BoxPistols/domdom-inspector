@@ -9,7 +9,7 @@ import { chromium, expect, test, type BrowserContext, type Page } from '@playwri
  * Chrome のネイティブメニュー自体は Playwright から開けない (OS レベルの UI) ため、
  * ここで確かめるのは **こちらが実装した半分**:
  *   contextmenu イベントで対象要素を控える → bridge のメッセージで
- *   inspect-at-context / open-editor-at-context を受ける → 対象要素に対して結果を出す。
+ *   inspect-at-context を受ける → 対象要素に対して結果を出す。
  * background → bridge の残り半分はメッセージ型の文字列一致で繋がっており、
  * 型を変えると e2e ではなく grep/ビルドで気づく箇所 (src/inspector.test.ts が単体を担保)。
  *
@@ -127,30 +127,13 @@ test('別の要素を右クリックし直すと対象が切り替わる', async
   await page.close();
 });
 
-test('「ソースをエディタで開く」は開けない要素でも理由を出す (無反応にしない)', async () => {
-  const page = await openFixture();
-
-  await rightClickThen(page, '#target', 'open-editor-at-context');
-
-  // 素の DOM 要素 (React でない) なので、理由がトーストで出る。
-  // ランナーの UI ロケールで en/ja のどちらが出るかが変わるため両方を許容する
-  // (どちらかが出ること自体が「bridge が i18n を配信できている」証拠にもなる)
-  await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 3000 });
-  await expect
-    .poll(async () => await overlayText(page), { timeout: 3000 })
-    .toMatch(/No source location found|ソース位置が見つかりません/);
-
-  await page.close();
-});
-
 /**
  * 【セキュリティ】ページが合成した contextmenu では対象を掴まない。
  *
  * MAIN world は同一信頼境界で、**ページ側の JS は bridge からの postMessage を偽装できる**
- * (source 文字列を真似るだけ)。`open-editor-at-context` を偽装されると、ページが自前で
- * 偽装した `__reactFiber$` の `_debugSource` を使って**ユーザーのエディタで任意のパスを
- * 開かせられる**。対象要素を「信頼済みの contextmenu 直後」に限ることで、
- * 合成イベントで仕込む経路を塞いでいる (isTrusted はページから付けられない)。
+ * (source 文字列を真似るだけ)。対象要素を「信頼済みの contextmenu 直後」に限ることで、
+ * ページが利用者の操作なしに検査を始めさせる経路を塞いでいる
+ * (isTrusted はページから付けられない)。
  */
 test('ページが合成した contextmenu + 偽装メッセージでは何も起きない', async () => {
   const page = await openFixture();
@@ -166,7 +149,6 @@ test('ページが合成した contextmenu + 偽装メッセージでは何も�
     (src) =>
       new Promise<void>((resolve) => {
         window.postMessage({ source: src, type: 'inspect-at-context' }, '*');
-        window.postMessage({ source: src, type: 'open-editor-at-context' }, '*');
         setTimeout(resolve, 200);
       }),
     BRIDGE_SOURCE,
