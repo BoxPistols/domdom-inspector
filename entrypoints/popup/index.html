@@ -49,89 +49,115 @@
 
       * { box-sizing: border-box; }
       body {
-        width: 340px;
+        width: 320px;
         margin: 0;
-        padding: 12px 14px;
+        padding: 16px;
         font-family: system-ui, sans-serif;
         font-size: 13px;
         line-height: 1.5;
         color: var(--text);
         background: var(--bg);
       }
-      h1 { font-size: 14px; margin: 0 0 10px; letter-spacing: 0.01em;
-           display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-      /* 版数。どのビルドを見ているかを拡張管理ページを開かずに判別するためのもの。
-         主役ではないので控えめにするが、コントラストは本文と同じ基準を満たす色を使う */
-      #rootList { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; }
-      #rootList button { font-size: 11px; text-align: left; padding: 5px 8px; word-break: break-all;
-                         font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-      h1 .ver { font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums;
-                color: var(--muted); letter-spacing: 0; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-      /* 動線 (サイトで使う → モード → 表示設定 → 詳細) を群で区切る */
-      /* 既定表示を 600px 未満に保つ (Chrome の popup 上限でスクロールが出る)。余白で調整し文字は削らない */
-      .section { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
-      .section h2, summary.h2 {
-        margin: 0 0 2px;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--muted);
-      }
+      header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      h1 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.01em; }
+      /* どのビルドを見ているかを拡張管理ページを開かずに判別するための表示 */
+      #version { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-      label { display: block; margin: 10px 0 4px; font-weight: 600; }
-      select, input[type="text"], input[type="password"], textarea {
-        width: 100%;
-        padding: 6px 8px;
-        border: 1px solid var(--border-input);
-        border-radius: 8px;
-        font-family: inherit;
-        font-size: 12px;
-        color: var(--text);
+      /* 対象の読み取り欄: 今どのページに対して何ができるかを1か所で言う */
+      .target {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
         background: var(--surface);
       }
-      textarea { height: 56px; font-family: ui-monospace, monospace; }
-      .check { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-weight: 600; }
-      .check input { accent-color: var(--accent-bg); }
+      #host { font-size: 13px; overflow-wrap: anywhere; }
+      #status { margin-top: 2px; font-size: 12px; color: var(--muted); }
+      /* 状態は色だけで伝えない: 形の違う記号を文言の前に置く */
+      #status::before { content: attr(data-mark) " "; color: var(--text); }
+
       button {
         width: 100%;
-        margin-top: 10px;
-        padding: 8px;
-        border: none;
-        border-radius: 8px;
+        min-height: 44px;
+        margin-top: 8px;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border: 1px solid transparent;
+        border-radius: 10px;
         background: var(--accent-bg);
         color: var(--on-accent);
         font-family: inherit;
         font-size: 13px;
         font-weight: 700;
+        text-align: left;
         cursor: pointer;
       }
       button:hover { filter: brightness(1.08); }
-      /* 副次導線 (パネルを開く) は主導線より軽く。popup の 600px 上限を守る */
-      button.compact { margin-top: 8px; padding: 6px; font-size: 12px; }
+      .target + button { margin-top: 12px; }
+      kbd {
+        padding: 1px 6px;
+        border: 1px solid currentColor;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 400;
+        white-space: nowrap;
+      }
+      kbd:empty { display: none; }
       button.secondary {
         background: var(--surface-2);
         color: var(--text);
-        border: 1px solid var(--border);
+        border-color: var(--border);
+        font-weight: 600;
       }
       button.secondary:hover { filter: none; background: var(--border); }
-      .hint { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
-      input:disabled, button:disabled {
+      button:disabled {
         background: var(--surface-2); color: var(--muted);
-        cursor: not-allowed; border: 1px solid var(--border); filter: none;
+        border-color: var(--border); cursor: not-allowed; filter: none;
       }
+      button.link {
+        width: auto; min-height: 44px; margin: 0; padding: 0;
+        background: none; border: none; color: var(--accent-text);
+        font-size: 12px; font-weight: 600; text-decoration: underline;
+      }
+
+      .rule { margin: 14px 0 0; border: 0; border-top: 1px solid var(--border); }
+
+      /* 全サイトの許可: 行全体が押せる (44px の押下領域を保つ) */
+      .switch {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        min-height: 44px; margin-top: 4px; font-weight: 600; cursor: pointer;
+      }
+      .switch input {
+        appearance: none; flex: none; position: relative;
+        width: 36px; height: 20px; margin: 0;
+        border: 1px solid var(--border-input); border-radius: 10px;
+        background: var(--surface); cursor: pointer;
+      }
+      .switch input::after {
+        content: ""; position: absolute; top: 2px; left: 2px;
+        width: 14px; height: 14px; border-radius: 50%; background: var(--muted);
+      }
+      .switch input:checked { background: var(--accent-bg); border-color: var(--accent-bg); }
+      .switch input:checked::after { left: 18px; background: var(--on-accent); }
+      .hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
       /* a11y: キーボードフォーカスを常に可視化 */
-      button:focus-visible, select:focus-visible, input:focus-visible,
-      textarea:focus-visible, summary:focus-visible {
+      button:focus-visible, input:focus-visible, summary:focus-visible {
         outline: 2px solid var(--focus); outline-offset: 2px;
       }
-      details { margin-top: 12px; }
-      summary { cursor: pointer; font-weight: 700; font-size: 12px; color: var(--accent-text); }
-      /* ヘルプの視認性: 本文はテーマトークンで両テーマ対応 */
-      .help { margin-top: 8px; font-size: 11.5px; line-height: 1.7; color: var(--text); }
+      details { margin-top: 10px; }
+      summary { min-height: 32px; display: flex; align-items: center; gap: 6px;
+                cursor: pointer; font-weight: 600; font-size: 12px; color: var(--accent-text); }
+      summary::before { content: "+"; }
+      details[open] summary::before { content: "−"; }
+      summary::-webkit-details-marker { display: none; }
+      .help { font-size: 12px; line-height: 1.7; color: var(--text); }
       .help p { margin: 8px 0; }
-      .help b { color: var(--text); }
       .help table { width: 100%; border-collapse: collapse; margin: 8px 0; }
       .help td { padding: 4px 8px 4px 0; vertical-align: top; border-top: 1px solid var(--border); }
       .help td:first-child { white-space: nowrap; font-weight: 700; }
@@ -142,8 +168,7 @@
       .lg-mui { color: var(--lg-mui); }
       .lg-custom { color: var(--lg-custom); }
       .lg-third { color: var(--lg-third); }
-      /* 分類は色だけで伝えない (SC 1.4.1)。バッジの色ドットと同じ形をここにも出す。
-         語を足さずに形だけ足すので、凡例行の密度は変わらない */
+      /* 分類は色だけで伝えない (SC 1.4.1)。バッジの色ドットと同じ形をここにも出す */
       .lgd {
         display: inline-block; width: 8px; height: 8px; margin-right: 4px;
         background: currentColor; border: 1px solid var(--border);
@@ -154,111 +179,49 @@
     </style>
   </head>
   <body>
-    <h1><span data-i18n="extName">DomDom Inspector</span><span id="version" class="ver"></span></h1>
+    <header>
+      <h1 data-i18n="extName">DomDom Inspector</h1>
+      <span id="version"></span>
+    </header>
 
-    <!-- ① このサイトで使う: デザイナーの主導線 (有効化 → 自動でインスペクト ON) -->
-    <section class="section">
-      <h2 data-i18n="sectionSite">Use on this site</h2>
-      <button id="enableSite" data-i18n="btnEnableSite">Enable on current site…</button>
-      <div class="hint" data-i18n="hintEnableSite">
-        For deployed/production sites, not just localhost. Grants access and starts inspecting this page immediately.
-      </div>
-      <button id="enableAll" class="secondary" data-i18n="btnAllSitesOn">Enable on all sites (once)</button>
-      <div class="hint" data-i18n="hintAllSites">
-        Grant once and every site works from then on — no per-site prompts, including new tabs and after a
-        browser restart. Tabs that are already open need one reload. Revoke anytime with the same button.
-      </div>
-      <div class="hint" id="siteStatus" role="status" aria-live="polite"></div>
-    </section>
+    <!-- 対象のページと、そこで今できること。理由のある不可はここに書く -->
+    <div class="target">
+      <div id="host" class="mono"></div>
+      <div id="status" role="status" aria-live="polite"></div>
+    </div>
 
-    <!-- ② モード切替 -->
-    <section class="section">
-      <h2 data-i18n="sectionModes">Modes</h2>
-      <button id="toggle" data-i18n="popupToggleInspect">Toggle inspect mode on this tab</button>
-      <div class="hint" id="hintInspect">Shortcut: Alt+Shift+I / Exit: Esc</div>
-      <div class="hint" id="modeUnavailable" hidden></div>
-      <!-- カバレッジは side panel に置く。popup では率の意味を保つ情報が入りきらず、
-           外側クリックで必ず閉じるので「率 → ページ上で検算」の往復が作れない (issue #10) -->
-      <button id="openPanel" class="secondary compact" data-i18n="btnOpenPanel">Open coverage panel</button>
-    </section>
+    <!-- 主操作は1つ。未許可のサイトでは、同じボタンが許可の確認から検査の開始までを行う -->
+    <button id="inspect">
+      <span data-i18n="popupInspect">Inspect this page</span>
+      <kbd id="shortcut" class="mono"></kbd>
+    </button>
+    <!-- カバレッジはside panelに置く。popupは外側のクリックで閉じるため、
+         率とページを見比べる往復ができない (issue #10) -->
+    <button id="openPanel" class="secondary">
+      <span data-i18n="btnOpenPanel">Open coverage panel</span>
+    </button>
 
-    <!-- ⑥ 開発者向け: エンジニア専用設定 (既定で閉じ、開閉状態は保存)。
-         v0.3.0 で Cmd/Ctrl+Click エディタジャンプ (dev ビルド限定) を復活 -->
-    <details class="section" id="devSection">
-      <summary data-i18n="sectionDev">Advanced</summary>
+    <hr class="rule" />
 
-      <label for="editor"><span data-i18n="labelEditor">Open source in</span></label>
-      <select id="editor">
-        <option value="cursor">Cursor</option>
-        <option value="vscode">VS Code</option>
-        <option value="antigravity">Antigravity IDE</option>
-        <option value="webstorm">WebStorm</option>
-        <option value="custom" data-i18n="editorCustom">Custom URL…</option>
-      </select>
-      <!-- エディタが開かないときの直し方。**常設**にする (畳まれた「高度な設定」の中なので
-           既定表示の高さには影響しない)。ホバー時のトーストで成否を推測して出すのは
-           実測で当てにならなかった (2.61/8.61/検知できず) ため、見つけられる場所に置く -->
-      <button id="copyEditorSetup" class="secondary compact" data-i18n="editorCopySetup">
-        Copy the setup command
-      </button>
-      <div class="hint" data-i18n="hintEditorSetup">
-        Editor not opening? The dev server decides which editor to launch.
-      </div>
-      <div class="hint" data-i18n="hintEditorUsage">
-        While inspecting, ⌘/Ctrl+Click an element to open its source, or use the right-click menu. Resolution order: React dev build source, then a source annotation attribute (works on any framework), then the same-origin CSS file that styles the element. If none applies, the extension explains why and offers copyable search hints. The editor you pick must be installed.
-      </div>
+    <label class="switch">
+      <span data-i18n="labelAllSites">Allow on all sites</span>
+      <input id="allSites" type="checkbox" role="switch" />
+    </label>
+    <p class="hint" data-i18n="hintAllSites">
+      Skips the per-site permission. The extension only reads the page: nothing is sent or stored.
+    </p>
 
-      <!-- editor=custom のときだけ出す。Zed / Emacs 等を scheme で開くため -->
-      <div id="customTemplateRow" hidden>
-        <label for="customTemplate"><span data-i18n="labelCustomTemplate">Custom editor URL</span></label>
-        <input id="customTemplate" type="text" spellcheck="false" placeholder="zed://file{file}:{line}:{column}" />
-        <div class="hint" data-i18n="hintCustomTemplate">
-          Placeholders: {file} (absolute path, leading slash included), {line}, {column}.
-        </div>
-      </div>
-
-      <label for="sourceAttr"><span data-i18n="labelSourceAttr">Source annotation attribute</span></label>
-      <input id="sourceAttr" type="text" spellcheck="false" placeholder="data-my-loc" />
-      <div class="hint" data-i18n="hintSourceAttr">
-        For non-React pages: if the server annotates elements with a source attribute (value like path:line), the extension opens it. Common conventions (data-v-inspector, data-source, data-inspector-*) are always read; put your own attribute name here.
-      </div>
-
-      <label for="pathMappings"><span data-i18n="labelPathMappings">Path mappings</span></label>
-      <!-- 検査したページから検出したプロジェクトのルート候補。押すと下の対応表に 1 行入る。
-           **ページ由来の文字列なので確定はここ (拡張 UI) でしか行わない** -->
-      <div id="rootCandidates" hidden>
-        <div class="hint" data-i18n="hintRootCandidates">
-          Detected from the inspected page. Click to insert a line, then check it points at your project.
-        </div>
-        <div id="rootList"></div>
-      </div>
-      <textarea id="pathMappings" rows="2" spellcheck="false" placeholder="/app=/Users/me/project"></textarea>
-      <div class="hint" data-i18n="hintPathMappings">
-        One per line, <code>from=to</code>, optionally scoped with <code> @ origin</code> (substring match). Needed when the path the browser reports is not the path on your disk — e.g. Next.js reports project-relative paths like /src/app/page.tsx, so map <code>/src=/Users/me/myapp/src @ localhost:3000</code>. The first matching prefix wins.
-      </div>
-
-      <button id="configureShortcuts" class="secondary" data-i18n="btnConfigureShortcuts">
-        Change toggle shortcuts…
-      </button>
-      <div class="hint" data-i18n="hintConfigureShortcuts">
-        Opens chrome://extensions/shortcuts to remap Alt+Shift+I to any keys.
-      </div>
-    </details>
-
-    <details class="section">
+    <details>
       <summary data-i18n="helpSummary">How to use</summary>
 
       <!--
-        ヘルプ本文だけは _locales ではなく HTML に英/日を直書きし data-help で出し分ける。
-        色凡例 span・表・code など内部マークアップが多く、messages.json (プレーン文字列 +
-        getMessage) に載せると可読性・保守性が落ちるため意図的にこの方式を採る。
-        ラベル類は data-i18n + _locales に統一 (単純文字列は共通経路)。
-        凡例色はテーマトークン (lg-*) 経由でダーク/ライト両対応の AA コントラストにする。
+        ヘルプ本文だけは _locales ではなくHTMLに英/日を直書きし data-help で出し分ける。
+        色凡例のspan・表・codeなど内部マークアップが多く、messages.json に載せると
+        保守しにくいため。ラベル類は data-i18n + _locales に統一する。
       -->
       <div class="help" data-help="en">
-        <p><b>Setup</b>: on a deployed site, click "Enable on current site…" once — inspecting
-        starts right away on that page. On localhost dev servers everything works out of the
-        box: turn inspect mode ON with the button above or its keyboard shortcut. You can also
+        <p><b>Start</b>: press "Inspect this page" or its keyboard shortcut. The first time on a
+        site, Chrome asks for permission to read it; localhost needs no permission. You can also
         right-click any element and pick "Inspect this element".</p>
         <p><b>Hover</b>: an outline and badge appear. Outline color is
         <span class="legend lg-mui"><i class="lgd circle"></i>blue = MUI</span> /
@@ -269,7 +232,6 @@
         <b>declared variable name</b> is shown instead of the raw value.</p>
         <table>
           <tr><td>↑ / ↓</td><td>move selection to parent / child component</td></tr>
-          <tr><td>⌘/Ctrl+Click</td><td>open the element's source in your editor (React dev builds)</td></tr>
           <tr><td>Alt+Click</td><td>list the components that rendered it</td></tr>
           <tr><td>Esc</td><td>exit mode</td></tr>
         </table>
@@ -285,9 +247,8 @@
       </div>
 
       <div class="help" data-help="ja" hidden>
-        <p><b>準備</b>: デプロイ済みサイトなら「現在のサイトで有効化…」を一度押すだけで、
-        そのページのインスペクトがすぐ始まります。localhost の開発サーバでは最初から
-        全部使えます (上のボタンかショートカットで ON)。要素を右クリックして
+        <p><b>始め方</b>: 「このページを検査」かショートカットを押します。そのサイトで初めて使うときだけ、
+        Chromeが読み取りの許可を確認します。localhostは許可が要りません。要素を右クリックして
         「この要素を検査」からも始められます。</p>
         <p><b>ホバー</b>: 要素に枠とバッジが出ます。枠の色は
         <span class="legend lg-mui"><i class="lgd circle"></i>青 = MUI</span> /
@@ -297,7 +258,6 @@
         値が CSS カスタムプロパティ由来なら、生値ではなく<b>宣言された変数名</b>が出ます。</p>
         <table>
           <tr><td>↑ / ↓</td><td>親コンポーネント ⇔ 子へ選択を移動 (Card の中身から Card 本体へ等)</td></tr>
-          <tr><td>⌘/Ctrl+クリック</td><td>要素のソースをエディタで開く (React の開発ビルド)</td></tr>
           <tr><td>Alt+クリック</td><td>その要素を描画したコンポーネントの一覧</td></tr>
           <tr><td>Esc</td><td>モード解除</td></tr>
         </table>
@@ -310,6 +270,9 @@
         <p><b>注意</b>: 計測はカーソルを載せた状態で行うため <code>:hover</code> の宣言が
         効いた値になります。ボタンやリンクではホバー時の値であり、静止時と異なることがあります。</p>
       </div>
+      <button id="configureShortcuts" class="link" data-i18n="btnConfigureShortcuts">
+        Change the shortcut…
+      </button>
     </details>
 
     <script type="module" src="./main.ts"></script>

@@ -75,13 +75,6 @@ describe('overlay のコントラスト (白ページ上に合成した最悪ケ
     expect(contrast(over(WHITE, o, chipBg), chipBg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('エディタ操作ヒント (.ehint) は AA を満たす', () => {
-    const o = Number(
-      extract(OVERLAY_CSS, /\.badge \.file \.ehint \{ opacity: ([\d.]+)/, '.ehint'),
-    );
-    expect(contrast(over(WHITE, o, badgeBg), badgeBg)).toBeGreaterThanOrEqual(4.5);
-  });
-
   it('メタ行 (.meta) は AA を満たす', () => {
     const o = Number(extract(OVERLAY_CSS, /\.badge \.meta \{ opacity: ([\d.]+)/, '.meta'));
     expect(contrast(over(WHITE, o, badgeBg), badgeBg)).toBeGreaterThanOrEqual(4.5);
@@ -96,17 +89,6 @@ describe('overlay のコントラスト (白ページ上に合成した最悪ケ
       const c = hex(extract(OVERLAY_CSS, re, name));
       expect(contrast(c, chipBg), name).toBeGreaterThanOrEqual(4.5);
     }
-  });
-
-  it('操作可能トーストのボタン枠は UI 部品の 3:1 を満たす (実測 2.5:1 だった)', () => {
-    const o = Number(
-      extract(
-        OVERLAY_CSS,
-        /\.toast\.interactive button \{[^}]*border: 1px solid rgba\(255,255,255,([\d.]+)\)/s,
-        'toast ボタン枠',
-      ),
-    );
-    expect(contrast(over(WHITE, o, badgeBg), badgeBg)).toBeGreaterThanOrEqual(3);
   });
 
   it('ハイライト枠の既定 3 色は白ページ上で 3:1 を満たす (緑 2.78:1 / グレー 2.68:1 だった)', () => {

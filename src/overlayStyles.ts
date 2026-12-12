@@ -47,8 +47,6 @@ export const OVERLAY_CSS = `
       .badge .name .cdot.diamond { border-radius: 2px; transform: rotate(45deg); }
       .badge .meta { opacity: 0.8; display: block; }
       .badge .file { opacity: 0.95; display: block; margin-top: 2px; }
-      /* エディタで開く操作ヒント (⌘Click) */
-      .badge .file .ehint { opacity: 0.75; font-size: 11px; }
       /* デザイン情報は 1 プロパティ = 1 チップで折返し表示 (1 行連結より読める) */
       .badge .design { display: flex; flex-wrap: wrap; gap: 3px 6px; margin-top: 4px; color: #a5d8ff; }
       .badge .chip {
@@ -64,9 +62,9 @@ export const OVERLAY_CSS = `
       /* 宣言された CSS 変数名 (実装トークン): 主表示は紫系 (Figma tk=緑/黄・design 値=青と分離) */
       .badge .chip .var { color: #c0a5ff; font-weight: 600; }
       /* 変数名優先時の生値: 従属表示 (淡色・小) */
-      .badge .chip .raw { opacity: 0.75; font-size: 11px; }
+      .badge .chip .raw { opacity: 0.75; font-size: 12px; }
       /* デザイントークン照合の注釈: 一致=緑でトークン名 / 野良値=黄で最近傍 */
-      .badge .chip .tk { font-size: 11px; padding-left: 2px; }
+      .badge .chip .tk { font-size: 12px; padding-left: 2px; }
       .badge .chip .tk.ok { color: #7ddb99; }
       .badge .chip .tk.ng { color: #ffd43b; }
       .badge .chip.stray { outline: 1px solid rgba(255,212,59,0.55); }
@@ -83,31 +81,6 @@ export const OVERLAY_CSS = `
         font-size: 12px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.35);
       }
-      /* 操作可能トースト (エディタが開かなかったときのコピー導線)。
-         既定の .toast は pointer-events: none なので、この時だけ有効化する */
-      .toast.interactive {
-        pointer-events: auto;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        max-width: min(560px, 90vw);
-      }
-      /* 本文は折り返して全部見せる (パスは長い)。ボタンは縮めない */
-      .toast.interactive .tmsg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-      .toast.interactive button {
-        flex: none;
-        font: inherit;
-        color: #fff;
-        background: rgba(255,255,255,0.14);
-        border: 1px solid rgba(255,255,255,0.45);
-        border-radius: 6px;
-        padding: 3px 10px;
-        cursor: pointer;
-      }
-      /* 閉じる。自動で消さない代わりに、必ず自分で消せるようにする */
-      .toast.interactive button.tx { padding: 3px 8px; opacity: 0.7; }
-      .toast.interactive button.tx:hover { opacity: 1; }
-      .toast.interactive button:hover { background: rgba(255,255,255,0.24); }
       .panel {
         display: none;
         pointer-events: auto;
@@ -130,9 +103,6 @@ export const OVERLAY_CSS = `
         padding: 5px 12px;
         cursor: default;
       }
-      .panel .row.jumpable { cursor: pointer; }
-      .panel .row.jumpable:hover { background: rgba(255,255,255,0.08); }
-      .panel .row.jumpable:focus-visible { outline: 2px solid #60a5fa; outline-offset: -2px; }
       .panel .dot { width: 8px; height: 8px; flex: none; align-self: center; }
       .panel .dot.circle { border-radius: 50%; }
       .panel .dot.square { border-radius: 0; }

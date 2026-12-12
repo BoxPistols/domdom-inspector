@@ -1,4 +1,3 @@
-import { getFiberFromElement } from '../src/fiber';
 import { installHook } from '../src/hook';
 import { Inspector } from '../src/inspector';
 import { findMuiTheme, findMuiThemeFromDom } from '../src/muiTheme';
@@ -6,7 +5,6 @@ import { Overlay } from '../src/overlay';
 import { DEV_MATCHES } from '../src/matches';
 import { findElementsForValue } from '../src/designHighlight';
 import { scanDesign } from '../src/designScan';
-import { extractRootCandidates } from '../src/sourceRoots';
 import { EMPTY_TOKEN_DICT, parseMuiTheme, type TokenDict } from '../src/tokenDict';
 import { BRIDGE_SOURCE, DEFAULT_SETTINGS, DEFAULT_STRINGS, PAGE_SOURCE } from '../src/types';
 
@@ -76,41 +74,6 @@ export default defineContentScript({
         applyingRemoteState = false;
       }
     };
-    /**
-     * **プロジェクトのルート候補**を集めて bridge へ渡す (popup が提示するため)。
-     *
-     * 拡張はディスクを見られないので、どこにプロジェクトがあるかは原理的に未知。
-     * ページが漏らす絶対パス (Vite の `/@fs/…` 等) から候補を作り、**確定は popup
-     * (拡張 UI) で人が 1 回選ぶ**。ここで自動的に設定へ書き込んではいけない —
-     * MAIN world はページと同一信頼境界なので、ページが仕込んだ文字列で
-     * 「⌘Click したら任意のローカルパスがエディタで開く」状態を作れてしまう。
-     *
-     * モードを ON にした時だけ走らせる (常時ページを走査しない)。
-     */
-    const collectRootCandidates = () => {
-      const sources: string[] = [];
-      for (const r of performance.getEntriesByType('resource')) sources.push(r.name);
-      for (const s of document.querySelectorAll('script[src]')) {
-        sources.push((s as HTMLScriptElement).src);
-      }
-      // React の位置情報はスタックに入っている (React 19 は _debugSource を廃止)
-      let scanned = 0;
-      for (const el of Array.from(document.querySelectorAll('*'))) {
-        if (scanned >= 120) break;
-        const fiber = getFiberFromElement(el);
-        const stack: unknown = fiber?._debugStack;
-        const text = typeof stack === 'string' ? stack : (stack as Error | undefined)?.stack;
-        if (text) {
-          sources.push(text);
-          scanned += 1;
-        }
-      }
-      const roots = extractRootCandidates(sources);
-      if (roots.length) {
-        window.postMessage({ source: PAGE_SOURCE, type: 'source-roots', roots }, '*');
-      }
-    };
-    let rootsCollected = false;
     const inspector = new Inspector(hookState, overlay, strings, {
       announce: isTopFrame,
       onStateChange: (enabled) => {
@@ -119,11 +82,6 @@ export default defineContentScript({
         if (enabled && isTopFrame && pendingThemeToast) {
           overlay.toast(pendingThemeToast);
           pendingThemeToast = null;
-        }
-        // ルート候補は ON になった最初の 1 回だけ集める (常時走査しない)
-        if (enabled && !rootsCollected) {
-          rootsCollected = true;
-          collectRootCandidates();
         }
         broadcastState(enabled);
       },
@@ -143,7 +101,7 @@ export default defineContentScript({
     // 偽装できてはいけない。v1 は送り手 (貼り付け UI) が存在しないので経路ごと閉じる。
     // 再導入する時も、受け入れ経路を作るなら出所を UI に出すこと (issue #13)。
     let themeTokens: TokenDict = EMPTY_TOKEN_DICT;
-    let autoTheme = DEFAULT_SETTINGS.autoTheme;
+    const autoTheme = DEFAULT_SETTINGS.autoTheme;
     /** モード OFF 中に発見したテーマの通知を保留する (次の ON で 1 度だけ出す) */
     let pendingThemeToast: string | null = null;
     /** 直近に採用したテーマの内容署名。参照比較だと render 内 createTheme で毎回変わる */
@@ -220,14 +178,6 @@ export default defineContentScript({
       'keydown',
       (event) => {
         if (event.key !== 'Escape') return;
-        // 操作可能トーストは**自動で消さない**ので、Esc でも消せるようにする
-        // (押す気が無いときに閉じる手段が ✕ だけだと、狙って押す手間が残る)
-        if (overlay.hasInteractiveToast()) {
-          overlay.hideToast();
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          return;
-        }
         // **ハイライトを先に消す。** モードより後に置くと、Esc 1 回でモードが切れて
         // ハイライトだけがページに残る (自力で戻せない汚れ)
         if (overlay.hasValueHighlight()) {
@@ -253,8 +203,6 @@ export default defineContentScript({
     /**
      * 控えた対象を使ってよい時間。**MAIN world は同一信頼境界で、ページ側の JS は
      * bridge からの postMessage を偽装できる** (source 文字列を真似るだけ)。
-     * `open-editor-at-context` を偽装されると、ページが自前で偽装した `__reactFiber$` の
-     * `_debugSource` を使ってユーザーのエディタで任意のパスを開かせられる。
      * 実際の右クリック (信頼済みイベント) の直後だけ有効にすることで、
      * 「ユーザーが右クリックした要素に対してしか作用しない」に絞る。
      */
@@ -285,17 +233,6 @@ export default defineContentScript({
       if (event.source !== window) return;
       const data = event.data;
       if (!data || data.source !== BRIDGE_SOURCE) return;
-      if (data.type === 'settings') {
-        // applySettings が DEFAULT_SETTINGS と merge した結果を overlay にも配る。
-        // **生 payload を overlay へ直接渡してはいけない**: ページが
-        // `{source:BRIDGE_SOURCE,type:'settings',payload:{}}` を 1 回投げるだけで colors が
-        // 消え、以後 show() が例外で落ちて「前の要素の値を出し続ける」状態を外部から作れた
-        // (実測)。tokens 側は shape 検証済みなのに settings だけ素通しだった
-        inspector.applySettings(data.payload);
-        autoTheme = data.payload.autoTheme !== false;
-        pushMergedTokens();
-        attemptThemeExtract();
-      }
       if (data.type === 'i18n' && data.payload) Object.assign(strings, data.payload);
       // **'tokens' (辞書注入) は受けない** — 上の宣言部のコメントと issue #16 を参照。
       if (data.type === 'toggle') {
@@ -311,7 +248,7 @@ export default defineContentScript({
       if (data.type === 'inspect-off') {
         applyRemoteState(() => inspector.disableOnly());
       }
-      // 右クリックメニューからの 2 操作。**信頼済みの右クリック直後の対象しか使わない**
+      // 右クリックメニューからの操作。**信頼済みの右クリック直後の対象しか使わない**
       // (別フレームの右クリックが届いた場合に他要素を掴まないため + ページによる
       // postMessage 偽装で任意要素に作用させられないため)
       if (data.type === 'inspect-at-context') {
@@ -320,10 +257,6 @@ export default defineContentScript({
           inspector.inspectAt(target);
           attemptThemeExtract();
         }
-      }
-      if (data.type === 'open-editor-at-context') {
-        const target = freshContextTarget();
-        if (target) inspector.openEditorAt(target);
       }
       // side panel からのページ上ハイライト (issue #10 §5-4)。
       // **押すたびに DOM を引き直す** — 要素参照は誰も保持しない

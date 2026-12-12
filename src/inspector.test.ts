@@ -20,7 +20,6 @@ function stubOverlay() {
   const calls = {
     toasts: [] as string[],
     hintCopies: 0,
-    editorOpened: [] as { fileName: string; lineNumber: number }[],
     chainPanels: [] as InspectInfo[],
     shown: [] as Element[],
     pills: [] as string[],
@@ -34,14 +33,11 @@ function stubOverlay() {
     toast: (text: string) => calls.toasts.push(text),
     // 開けないときは理由 + 手がかりコピーのアクション付きトーストになる。
     // メッセージは同じ配列へ積む (既存の期待値をそのまま検証できる)
-    toastAction: (text: string) => calls.toasts.push(text),
     copySearchHints: () => {
       calls.hintCopies += 1;
     },
     showModePill: () => calls.pills.push('show'),
     hideModePill: () => calls.pills.push('hide'),
-    openEditor: (loc: { fileName: string; lineNumber: number; columnNumber: number }) =>
-      calls.editorOpened.push({ fileName: loc.fileName, lineNumber: loc.lineNumber }),
     showChainPanel: (info: InspectInfo) => calls.chainPanels.push(info),
     show: (element: Element) => calls.shown.push(element),
     hideHighlight: () => {
@@ -64,13 +60,6 @@ function stubHook(devMode: boolean, hasReact = false): HookState {
     commitListeners: new Set(),
     onCommit: () => () => {},
   };
-}
-
-/** 要素に React Fiber を生やす (production / dev / バンドル出力 の 3 断面を作り分ける) */
-function attachFiber(element: Element, componentFiber: Record<string, unknown>) {
-  Object.assign(element, {
-    __reactFiber$test: { tag: 5, stateNode: element, return: componentFiber },
-  });
 }
 
 /**
@@ -306,91 +295,6 @@ describe('resolveOuterElement — shadow 境界を越える', () => {
   });
 });
 
-describe('エディタ起動 — 開けないときは必ず理由を言う (無反応を作らない)', () => {
-  beforeEach(() => {
-    document.body.replaceChildren();
-  });
-
-  it('素の DOM 要素は「React コンポーネントでない」と言う (production と別の理由)', () => {
-    const { inspector, calls } = make();
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-
-    inspector.openEditorAt(el);
-
-    expect(calls.editorOpened).toEqual([]);
-    expect(calls.toasts).toEqual([DEFAULT_STRINGS.noSourceDom]);
-  });
-
-  it('production ビルド (dev フィールド剥離) は「本番ビルド」と言う', () => {
-    const { inspector, calls } = make(false);
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    // _debugOwner / _debugSource が無い component fiber = production 剥離相当
-    attachFiber(el, { tag: 0, type: function App() {} });
-
-    inspector.openEditorAt(el);
-
-    expect(calls.editorOpened).toEqual([]);
-    expect(calls.toasts).toEqual([DEFAULT_STRINGS.jumpProd]);
-  });
-
-  it('dev だがバンドル出力を指しているときは、source map を試してから理由を言う', async () => {
-    // **React 19 ではジャンプ先が必ずバンドル後の座標になる** (_debugSource が削除され、
-    // 位置は Owner Stacks から来るため)。ここで即諦めると React 19 のアプリでは
-    // ソースジャンプが原理的に一度も成功しない。source map で戻せなかったときだけ
-    // 従来の理由を出す
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = (() => Promise.reject(new Error('offline'))) as typeof fetch;
-    const { inspector, calls } = make();
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    attachFiber(el, {
-      tag: 0,
-      type: function App() {},
-      _debugOwner: null,
-      _debugSource: { fileName: '/assets/index-4f2a.js', lineNumber: 1, columnNumber: 1 },
-    });
-
-    try {
-      inspector.openEditorAt(el);
-      // source map の取得は非同期。解決に失敗するまで待つ
-      for (let i = 0; i < 40; i += 1) await Promise.resolve();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-
-    expect(calls.editorOpened, 'バンドル出力をそのまま開かない').toEqual([]);
-    // **どの層で失敗したかを先に言う。** 潰すと「バンドル出力です」だけが出て、
-    // dev サーバが落ちているのか対応が無いのか誰にも分からない (実際に報告を受けた)
-    expect(calls.toasts).toEqual([DEFAULT_STRINGS.srcMapNoMap, DEFAULT_STRINGS.sourceMinified]);
-  });
-
-  it('dev の実ソースならエディタを開く (localhost の主導線)', () => {
-    const { inspector, calls } = make();
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    attachFiber(el, {
-      tag: 0,
-      type: function App() {},
-      _debugOwner: null,
-      _debugSource: {
-        fileName: 'http://localhost:5173/src/App.tsx',
-        lineNumber: 42,
-        columnNumber: 7,
-      },
-    });
-
-    inspector.openEditorAt(el);
-
-    expect(calls.toasts).toEqual([]);
-    expect(calls.editorOpened).toEqual([
-      { fileName: 'http://localhost:5173/src/App.tsx', lineNumber: 42 },
-    ]);
-  });
-});
-
 describe('案内している操作が実際に動く (画面の指示と実装の一致)', () => {
   beforeEach(() => {
     document.body.replaceChildren();
@@ -408,20 +312,6 @@ describe('案内している操作が実際に動く (画面の指示と実装�
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
 
     expect(calls.chainPanels).toHaveLength(1);
-    // エディタは開かない (Alt と ⌘/Ctrl は別操作)
-    expect(calls.editorOpened).toEqual([]);
-  });
-
-  it('⌘/Ctrl+Click は開けない要素でも必ず応答する (旧実装は黙って何もしなかった)', () => {
-    const { inspector, calls } = make();
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    inspector.inspectAt(el);
-    calls.toasts.length = 0; // enable() のトーストを捨てる
-
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
-
-    expect(calls.toasts).toEqual([DEFAULT_STRINGS.noSourceDom]);
   });
 
   it('修飾キー無しのクリックは何も起動しない (ページ誤操作の抑止だけ)', () => {
@@ -435,7 +325,6 @@ describe('案内している操作が実際に動く (画面の指示と実装�
 
     expect(calls.toasts).toEqual([]);
     expect(calls.chainPanels).toEqual([]);
-    expect(calls.editorOpened).toEqual([]);
   });
 
   it('右クリックメニューの「この要素を検査」はモード OFF から 1 アクションで到達する', () => {
@@ -522,23 +411,6 @@ describe('クリック時に対象を引き直す (スクロール後の誤答�
     expect(calls.shown).toEqual([a, b]);
   });
 
-  it('スクロールは currentInfo も落とす (残った情報でエディタを開かない)', () => {
-    const { inspector, calls } = make();
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    inspector.inspectAt(el);
-    calls.toasts.length = 0;
-
-    // ホイールスクロール相当。**Chrome はホイールで pointermove を出さない**ので
-    // 再同期の機会が無く、currentInfo が残ると決定論的に誤答していた
-    window.dispatchEvent(new Event('scroll'));
-    stubElementFromPoint(null); // カーソル下が取れない状況
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
-
-    // 情報が無いので「位置を特定できない」と言う (別要素のソースを開かない)
-    expect(calls.editorOpened).toEqual([]);
-    expect(calls.toasts).toEqual([DEFAULT_STRINGS.jumpUnresolved]);
-  });
 });
 
 describe('操作系の細部 (監査 2026-08-07 の未対応分を固定)', () => {
@@ -700,41 +572,6 @@ describe('操作系の細部 (監査 2026-08-07 の未対応分を固定)', () =
     expect(calls.toasts, '案内済みの操作を黙って無視しない').toEqual([
       DEFAULT_STRINGS.jumpUnresolved,
     ]);
-  });
-});
-
-describe('非 React ページのエディタジャンプ (3 段フォールバック)', () => {
-  it('ソース注釈属性があれば React 無しでも開く (Express/EJS の道)', () => {
-    const { overlay, calls } = stubOverlay();
-    const inspector = new Inspector(stubHook(false), overlay, DEFAULT_STRINGS);
-    const el = document.createElement('div');
-    el.setAttribute('data-source', 'views/index.ejs:42');
-    document.body.appendChild(el);
-    inspector.openEditorAt(el);
-    expect(calls.editorOpened).toEqual([{ fileName: 'views/index.ejs', lineNumber: 42 }]);
-    expect(calls.toasts).toEqual([]);
-  });
-
-  it('祖先の注釈でも開く (要素自身に無くても)', () => {
-    const { overlay, calls } = stubOverlay();
-    const inspector = new Inspector(stubHook(false), overlay, DEFAULT_STRINGS);
-    const wrap = document.createElement('section');
-    wrap.setAttribute('data-v-inspector', 'src/App.vue:7:3');
-    const leaf = document.createElement('span');
-    wrap.appendChild(leaf);
-    document.body.appendChild(wrap);
-    inspector.openEditorAt(leaf);
-    expect(calls.editorOpened).toEqual([{ fileName: 'src/App.vue', lineNumber: 7 }]);
-  });
-
-  it('何も無ければ理由トースト + 手がかりコピーの導線 (無反応にしない)', () => {
-    const { overlay, calls } = stubOverlay();
-    const inspector = new Inspector(stubHook(false), overlay, DEFAULT_STRINGS);
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    inspector.openEditorAt(el);
-    expect(calls.editorOpened).toEqual([]);
-    expect(calls.toasts).toEqual([DEFAULT_STRINGS.noSourceDom]);
   });
 });
 

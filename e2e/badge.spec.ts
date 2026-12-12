@@ -348,46 +348,6 @@ test('宣言された CSS 変数名がバッジに主表示される', async () 
 });
 
 /**
- * showVarNames=false の時は生値 (#hex) を主表示し変数名は出さない (トグルの疎通確認)。
- */
-test('showVarNames=false で生値表示に切り替わる', async () => {
-  const page = await openFixture(VAR_FIXTURE_HTML);
-
-  // settings 経路で変数名優先を OFF にする (既存 settings 配線に相乗り)。
-  // bridge は常に完全な settings ({...DEFAULT_SETTINGS,...stored}) を送るため、
-  // overlay が参照する colors も含めて実契約に忠実な payload を渡す。
-  await page.evaluate(
-    (src) =>
-      window.postMessage(
-        {
-          source: src,
-          type: 'settings',
-          payload: {
-            showVarNames: false,
-            badgeDetail: 'normal',
-            colors: { mui: '#2196f3', custom: '#4caf50', thirdParty: '#9e9e9e' },
-          },
-        },
-        '*',
-      ),
-    BRIDGE_SOURCE,
-  );
-
-  await activate(page);
-  await page.hover('#target');
-
-  await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 3000 });
-
-  // color の生値 #eaedf4 が出て、変数名 --text は出ない
-  await expect
-    .poll(async () => badgeText(page), { timeout: 3000 })
-    .toContain('#eaedf4');
-  expect(await badgeText(page)).not.toContain('--text');
-
-  await page.close();
-});
-
-/**
  * 【誤答の回帰】カスケードを取り違えて「由来でない CSS 変数名」を出さないこと。
  *
  * この製品は Tier2 (computed 値からの逆引き) を「由来でない変数名を由来と誤提示するのは

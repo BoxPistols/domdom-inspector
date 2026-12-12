@@ -1,7 +1,6 @@
 import { DEV_MATCHES } from '../src/matches';
 import {
   BRIDGE_SOURCE,
-  DEFAULT_SETTINGS,
   DEFAULT_STRINGS,
   PAGE_SOURCE,
   type UiStrings,
@@ -15,8 +14,8 @@ import {
 const SCAN_TIMEOUT_MS = 5000;
 
 /**
- * ISOLATED world ブリッジ: browser.storage の設定と background からのトグル指示を
- * postMessage で MAIN world に中継する。MAIN world は browser.i18n を使えないため、
+ * ISOLATED world ブリッジ: background からのトグル指示を postMessage で MAIN world に
+ * 中継する。MAIN world は browser.i18n を使えないため、
  * ロケール解決済みの UI 文字列もここで作って渡す。
  */
 export default defineContentScript({
@@ -75,19 +74,6 @@ export default defineContentScript({
       }
     };
 
-    const pushSettings = async () => {
-      const stored = await safe(() => browser.storage.local.get('settings'));
-      if (!stored) return;
-      window.postMessage(
-        {
-          source: BRIDGE_SOURCE,
-          type: 'settings',
-          payload: { ...DEFAULT_SETTINGS, ...(stored.settings ?? {}) },
-        },
-        '*',
-      );
-    };
-
     // **辞書の中継は行わない** (issue #13 / #16)。貼り付け UI が無いので書き込む側が存在せず、
     // かつ MAIN world はページと同一信頼境界なので、受信経路を開けておくと**ページ自身が
     // 辞書を注入して「一致」表示を偽装できる**。MAIN world 側の 'tokens' 受信も閉じた
@@ -119,29 +105,11 @@ export default defineContentScript({
       if (!d || d.source !== PAGE_SOURCE) return;
       if (d.type === 'ready') {
         pushStrings();
-        void pushSettings();
         return;
       }
       // MAIN world でモードの ON/OFF が変わった → **同じタブの全フレームへ配る**よう
       // background に依頼する (issue #14)。ページが偽装しても起きるのは
       // 「そのタブのインスペクトモードが入る/切れる」だけで、ページ外への作用はない。
-      // MAIN world が集めた「プロジェクトのルート候補」を保存する (popup が提示する)。
-      // **ページが仕込める文字列**なので、ここでは保存するだけで一切適用しない。
-      // 実際にパスの対応表へ入れるかは popup で人が選ぶ (拡張 UI での確認を必ず挟む)。
-      // オリジン単位に保存し、他サイトの候補が混ざらないようにする
-      if (d.type === 'source-roots' && Array.isArray(d.roots)) {
-        const roots = d.roots
-          .filter((r: unknown): r is string => typeof r === 'string' && r.startsWith('/'))
-          .slice(0, 5)
-          .map((r: string) => r.slice(0, 300));
-        if (roots.length) {
-          safe(() =>
-            browser.storage.local.set({ [`roots:${location.host}`]: roots }),
-          )?.catch(() => {
-            // 保存できなくても本体機能には影響しない (候補提示が出ないだけ)
-          });
-        }
-      }
       if (d.type === 'inspect-state' && typeof d.on === 'boolean') {
         // sendMessage は無効化コンテキストでは**同期 throw** するので、
         // `.catch()` だけでは素通りする (実機でこれが uncaught になっていた)
@@ -157,16 +125,6 @@ export default defineContentScript({
     window.addEventListener('message', onPageMessage);
 
     pushStrings();
-    void pushSettings();
-    // 変更されたキーに対応する中継だけを行う (popupDevOpen 等の無関係な変更で
-    // settings の再取得・postMessage を走らせない)
-    safe(() =>
-      browser.storage.onChanged.addListener((changes, area) => {
-        if (area !== 'local') return;
-        if ('settings' in changes) void pushSettings();
-      }),
-    );
-
     safe(() =>
       browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         if (message?.type === 'toggle-inspect') {
@@ -182,10 +140,7 @@ export default defineContentScript({
         }
         // 右クリックメニュー (background) → MAIN world。対象要素は MAIN world 側が
         // contextmenu イベントで控えているので、ここでは種別だけ渡す
-        if (
-          message?.type === 'inspect-at-context' ||
-          message?.type === 'open-editor-at-context'
-        ) {
+        if (message?.type === 'inspect-at-context') {
           window.postMessage(
             { source: BRIDGE_SOURCE, type: message.type },
             '*',

@@ -29,3 +29,6 @@ plans/
 .roo/skills/ui-ux-pro-max/
 .trae/skills/ui-ux-pro-max/
 test-results/
+
+# Playwright MCPの作業ログ (ローカルのパスを含むため追跡しない)
+.playwright-mcp/

@@ -29,8 +29,8 @@ pnpm zip                      # → .output/domdom-inspector-<version>-chrome.zi
 2. Chrome で `chrome://extensions` を開く
 3. 右上「**デベロッパー モード**」を ON
 4. 「**パッケージ化されていない拡張機能を読み込む**」→ 解凍したフォルダを選択
-5. 任意のサイトで `Alt+Shift+I`(localhost は自動、その他はポップアップの
-   「**現在のサイトで有効化**」→ 許可 → 使用可能)
+5. 任意のサイトで`Alt+Shift+I`(localhostは自動。その他はポップアップの
+   「このページを検査」→ Chromeの確認で許可 → 使用可能)
 
 > 注: Chrome は zip を直接読み込めない(要解凍)。`.crx` 署名配布は鍵管理が要るため、
 > 社内なら「解凍 + パッケージ化されていない拡張機能を読み込む」が最も簡単。
@@ -67,20 +67,19 @@ pnpm zip                      # → .output/domdom-inspector-<version>-chrome.zi
 2. デベロッパー登録($5)+ submit(手動操作)
 3. **審査リスク: `*://*/*` 権限**の正当化 → 申請の権限説明に `SECURITY.md` の要旨を貼る
 4. **審査担当者向けメモ(テスト手順)を必ず書く** — 審査官が任意の公開サイトで
-   `Alt+Shift+I` を押しても、既定では何も起きない(localhost 以外は
-   popup の「現在のサイトで有効化」が必要)。手順を書かないと「動かない」と判定される。
+   `Alt+Shift+I` を押しても、既定では何も起きない(localhost以外は、popupの
+   「このページを検査」からChromeの許可確認に応じる必要がある)。手順を書かないと「動かない」と判定される。
    §5-0 の文例をそのまま使う
 5. 実機 QA(`docs/manual-verification-20260806.md` の③目視)
 
 > スクリーンショットは `pnpm shots` で生成済み (`docs/store-assets/{en,ja}/`、1280×800 × 4 枚)。
 > UI を変えたら回し直す (§7)。
 
-> **v1 は「データを一切収集しない」拡張である。** BYOK AI 監査 (唯一の送信経路だった) を
-> v1 の配線から外した。残る `fetch` は「ローカル dev サーバにエディタで開くよう頼む /
-> source map を取得する」2 種類のみで、どちらも `src/openInEditor.ts` に集約
-> (v0.4.23 / v0.4.33)。データ申告は §4-2 のとおり
-> 全カテゴリ「収集しない」で出す (`STORE_LISTING.md` / `PRIVACY.md` / `SECURITY.md` と四者同一)。
-> **再導入するときは申告を戻すこと**: https://github.com/BoxPistols/domdom-inspector/issues/11
+> 拡張はデータを収集しない。v0.5.0でエディタ連携とBYOK AI監査の実装を削除したので、
+> ネットワーク要求を1つも発行せず、何も保存しない(出荷するJSに送信APIが無いことは
+> `pnpm check:submission`が走査して確かめる)。データ申告は「4-2. プライバシー」の節のとおり全カテゴリ
+> 「収集しない」で出す (`STORE_LISTING.md` / `PRIVACY.md` / `SECURITY.md` と四者同一)。
+> AI監査を再導入するときは申告を直すこと: https://github.com/BoxPistols/domdom-inspector/issues/11
 
 ---
 
@@ -99,7 +98,7 @@ pnpm build       # .output/chrome-mv3
 - [ ] lint / test / typecheck / build が通る
 - [ ] `public/icon/{16,32,48,96,128}.png` が存在する
 - [ ] `public/_locales/{en,ja}/messages.json` が存在する
-- [ ] 本番 manifest の permissions が `storage`/`activeTab`/`scripting`/`contextMenus`/`sidePanel` + `optional_host_permissions: *://*/*`(`.output/chrome-mv3/manifest.json` で確認。正当化は SECURITY.md)
+- [ ] 本番 manifest の permissions が `activeTab`/`scripting`/`contextMenus`/`sidePanel` + `optional_host_permissions: *://*/*`(`.output/chrome-mv3/manifest.json` で確認。正当化は SECURITY.md)
 - [ ] `minimum_chrome_version` が manifest に入っている(依存 API の下限。現在 119)
 - [ ] `package.json` の `version` が公開したい版になっている(`CHANGELOG.md` の最新と一致)
 - [ ] **未 push のコミットが無い** — `PRIVACY.md` を GitHub Pages で公開する場合、
@@ -191,38 +190,32 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
   - **v1 の搭載機能はすべてこの 1 目的に奉仕する**ことを示す: MUI テーマ自動取得は
     ページ自身から照合辞書を作るため / カバレッジ side panel は同じ要素単位の計測を
     ページ全体へ集計するため (issue #10 で復帰済み — STORE_LISTING の Single purpose に
-    含めてある) / 右クリックメニューとエディタジャンプは計測中の
-    要素とそのソースへ到達するため。
-  - コンポーネントツリーとレンダープロファイリングは **v1 の配線から外してある**ので
-    申告に含めない(実装は温存しているが到達不能)。再配線するなら、この単一目的も
-    同時に広げ直すこと (2026-08-01 施行の新ポリシー: 収集データは開示済み単一目的に
-    厳密に必要な範囲のみ)
+    含めてある) / 右クリックメニューはポインタの下の要素で同じ計測を始めるため。
+  - コンポーネントツリー、レンダープロファイリング、エディタ連携はv0.5.0で実装を削除したので
+    申告に含めない。再導入するなら、この単一目的も同時に広げ直すこと
+    (2026-08-01施行の新ポリシー: 収集データは開示済み単一目的に厳密に必要な範囲のみ)
 - **権限の正当化 (Permission justification)** — SECURITY.md の権限表を転記:
-  - `storage`: ユーザー設定のローカル保存
   - `activeTab`: ポップアップから現タブ origin の取得
   - `scripting`: ユーザーが有効化したオリジンへのインスペクタ動的注入
-  - `contextMenus`: 右クリックに「この要素を検査 / ソースをエディタで開く」を追加
+  - `contextMenus`: 右クリックに「この要素を検査」を追加
     (ページへのアクセス権限は増えない。メニューは実際に動作する範囲にのみ表示)
   - `sidePanel`: カバレッジ計測の結果を対象ページと並べて表示するため
     (ページへのアクセス権限は増えない。パネルは popup の「カバレッジのパネルを開く」
     からのみ開く。結果はメモリ内のみ — 保存も送信もしない)
-  - `optional_host_permissions` (`*://*/*`): デプロイ済みサイト検査用。既定未付与、ユーザーが
-    「有効化」した時のみ要求(localhost は静的コンテンツスクリプトで対応)
-- **リモートコード**: 「使用しない」を選択(動的コード取得なし。発行する
-  ネットワーク要求は「利用者自身のローカル開発サーバにファイルを開くよう頼む / source map を取得する」2 種類
-  のみで、コードを取得して実行する経路は無い)
-- **データ利用 (Data usage)** — **全カテゴリを「収集しない」**で申告する。
-  v1 は**第三者への送信を持たない**。発行する要求は「利用者自身のローカル開発サーバに
-  『このファイルをエディタで開いて』と頼む / source map を取得する」2 種類だけで、送るのはページ自身が生成した
-  ソースパス。宛先はローカル (`looksLocalDev` が真のときのみ) なので、開発者側に届く
-  データは無い (`SECURITY.md` の grep 手順で経路が 1 つであることを再現証明できる)。
-  端末内に保存するのは利用者自身の設定
-  (エディタの選択・パスマッピング) のみ。
+  - `optional_host_permissions` (`*://*/*`): デプロイ済みサイト検査用。既定未付与で、
+    そのサイトで初めて「このページを検査」を押した時、または「すべてのサイトで使う」を
+    オンにした時のみ要求(localhostは静的コンテンツスクリプトで対応)
+- **リモートコード**: 「使用しない」を選択(動的コード取得なし。拡張はネットワーク要求を
+  発行しないので、コードを取得して実行する経路が無い)
+- **データ利用 (Data usage)** — 全カテゴリを「収集しない」で申告する。
+  拡張はネットワーク要求を1つも発行せず、何も保存しない。ページのDOMとcomputed styleは
+  メモリ内で読むだけなので、開発者側に届くデータは無い(`SECURITY.md`のgrep手順で、
+  出荷するJSに送信APIが無いことを確かめられる)。
   - ☐ website content / PII / authentication information / 健康 / 金融・決済 /
     個人的通信 / 位置情報 / ウェブ履歴 / ユーザー行動 — **すべて未チェック**
   - 「第三者への販売なし」「無関係な用途に使わない」「信用調査に使わない」すべてにチェック
-  - ⚠ **AI 監査を再導入する版では、この申告を Website content = YES /
-    Authentication information = YES に戻すこと** (虚偽申告になる)
+  - AI監査を再導入するバージョンでは、この申告をWebsite content = YES /
+    Authentication information = YESに直すこと (直さないと虚偽申告になる)
   - **プライバシーポリシー URL**: §2 で用意した URL を入力(本文 = `PRIVACY.md`。
     上記 2 カテゴリの申告と本文が一致していることを送信前に目視確認する)
 
@@ -244,12 +237,12 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
 ```
 How to test:
 1. Install and open any public website.
-2. Click the extension icon, then press "Enable on current site" and accept the
+2. Click the extension icon, then press "Inspect this page" and accept Chrome's
    permission prompt. (Host access is opt-in by design; without this step the
    extension intentionally does nothing on that site.)
 3. Inspecting starts automatically after step 2 — just hover any element and a
-   badge shows its measured design values. (Press Esc to exit; press "Toggle
-   inspect mode" or Alt+Shift+I to start again.)
+   badge shows its measured design values. (Press Esc to exit; press "Inspect
+   this page" or Alt+Shift+I to start again.)
 4. Or right-click any element and choose "Inspect this element" — same result
    without the keyboard.
 5. On a page built with MUI, the badge additionally shows design-token names
@@ -259,9 +252,8 @@ How to test:
    panel aggregates the same measurement over the whole page (per-family match
    rates and the values that drift the most). "Show on page" highlights the
    elements behind a number. The result is held in memory only.
-7. "Open this element's source in my editor" (right-click, or Cmd/Ctrl+Click
-   while inspecting) needs a React development build. On production builds the
-   extension says why instead of doing nothing.
+7. The extension makes no network requests and stores nothing; there are no
+   settings to configure.
 Note: localhost / 127.0.0.1 works without step 2 (static content script).
 ```
 
@@ -284,7 +276,7 @@ Note: localhost / 127.0.0.1 works without step 2 (static content script).
 1. `package.json` の `version` を上げる(例 `0.1.0` → `0.1.1`)
 2. `pnpm zip` で新しい zip を生成
 3. ダッシュボードの当該アイテム → 新しいパッケージをアップロード → 送信
-4. **データ送信を伴う機能を追加する版** (BYOK AI 監査の再導入等) は、§4-2 のデータ申告と
+4. データ送信を伴う機能を追加するバージョン(BYOK AI監査の再導入等)は、「4-2. プライバシー」の節のデータ申告と
    `PRIVACY.md` / `STORE_LISTING.md` / `SECURITY.md` を先に更新し、独立したリリースとして
    審査に出す(送信経路の新設・送信内容の拡大は申告のやり直しが必要)
 
@@ -331,7 +323,7 @@ pnpm shots    # 実 Chromium にビルド済み拡張をロードして撮影
 
 popup は自動生成に含めていない。Playwright の各ページは別ウィンドウ扱いになるため、popup の
 `tabs.query({active:true,currentWindow:true})` が常に自分自身を返し、**CTA が disabled +
-「このページでは有効化できません」の状態でしか撮れない**(撮影方法の副作用)。
+「このページは検査できません」の状態でしか撮れない**(撮影方法の副作用)。
 `chrome.tabs.query` を偽装すれば撮れるが、それは「API を偽装した画面」であって実物ではない。
 
 popup の画像が要る場合だけ手で撮る:

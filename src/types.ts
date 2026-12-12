@@ -61,34 +61,9 @@ export interface InspectInfo {
   design: DesignProp[];
 }
 
-export interface PathMapping {
-  from: string;
-  to: string;
-  /**
-   * 適用先ページのオリジン (部分一致、省略可)。/src のようなプロジェクト相対 prefix は
-   * どのプロジェクトにもあるため、複数プロジェクトを検査する環境ではオリジンで
-   * 限定しないと別プロジェクトの検査で誤ったパスに書き換わる。
-   */
-  origin?: string;
-}
-
 export interface Settings {
-  /**
-   * 職域モード: popup の情報設計を切り替える (デザイナー = デザイン検査中心 /
-   * エンジニア = レンダー計測・エディタ連携を含む全機能)。機能自体は消さず表示を最適化する。
-   */
-  role: 'designer' | 'engineer';
-  /** インスペクタ有効/無効の既定 (オリジン単位の制御は Phase 2) */
-  editor: 'vscode' | 'cursor' | 'antigravity' | 'webstorm' | 'custom';
-  /** editor === 'custom' 時の URL テンプレート ({file} {line} {column}) */
-  customUrlTemplate: string;
-  /** MUI/サードパーティを飛ばして自作コンポーネントの callsite へジャンプ (FR-09) */
+  /** MUI/サードパーティを飛ばして、自作コンポーネントの位置をバッジに出す (FR-09) */
   muiSkip: boolean;
-  /**
-   * クリックでエディタを開くか。false ならクリックしてもエディタ連携せず、
-   * ハイライト/ホバー確認だけ行う (Alt+クリックの描画元ツリーは維持)。
-   */
-  openEditorOnClick: boolean;
   /**
    * バッジの情報量。compact=名前+場所のみ / normal=+内部名・主要props /
    * detailed=全props を複数行で。file:line は常に独立行で表示し省略しない。
@@ -105,20 +80,6 @@ export interface Settings {
     custom: string;
     thirdParty: string;
   };
-  /** ビルド時パス → ローカル絶対パスの書き換え */
-  pathMappings: PathMapping[];
-  /**
-   * ソース注釈属性の追加属性名 (例: data-my-loc)。値は `path:line[:col]` 形式。
-   * 既定規格 (data-v-inspector / data-source / data-inspector-* 等) は常に読む。
-   * 空文字なら追加なし。非 React ページでのエディタジャンプに使う。
-   */
-  sourceAttr: string;
-  /**
-   * レンダー可視化モード中の「記録トグル」キー (ページ内、単一キー)。
-   * モード切替 (Alt+Shift+I / Alt+Shift+R) は manifest commands 側で
-   * chrome://extensions/shortcuts から任意再設定できるため、ここには含めない。
-   */
-  recordKey: string;
   /**
    * MUI テーマ自動取得 (FR-14)。ThemeProvider の context からテーマトークンを抽出し、
    * 手動貼り付けトークンと併合して照合に使う (手動優先)。false で抽出・併合を停止。
@@ -127,11 +88,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  role: 'engineer',
-  editor: 'cursor',
-  customUrlTemplate: 'vscode://file{file}:{line}:{column}',
   muiSkip: true,
-  openEditorOnClick: true,
   badgeDetail: 'normal',
   showVarNames: true,
   // 白ページ上のハイライト枠が SC 1.4.11 (非テキスト 3:1) を満たす明度にする
@@ -142,9 +99,6 @@ export const DEFAULT_SETTINGS: Settings = {
     custom: '#2e7d32',
     thirdParty: '#616161',
   },
-  pathMappings: [],
-  sourceAttr: '',
-  recordKey: 'r',
   autoTheme: true,
 };
 
@@ -163,90 +117,16 @@ export interface UiStrings {
   inspectOff: string;
   noOuterComponent: string;
   jumpUnresolved: string;
-  jumpProd: string;
   sourceUnavailable: string;
   prodSafeMode: string;
   /** バンドル出力パス (ハッシュ付きチャンク) でジャンプ不可な時の注記 */
   sourceMinified: string;
-  /** file:line 行に添える「エディタで開く」操作ヒント */
-  editorHint: string;
-  /** エディタへ送った直後の通知。{file} = パス:行。**成功は主張しない** (成否が取れないため) */
-  editorOpening: string;
-  /** 猶予時間内に何も起きなかったとき。エディタ未インストール / scheme 未登録の可能性 */
-  editorNotOpened: string;
-  /** フォールバックのコピーボタン */
-  editorCopyPath: string;
-  editorPathCopied: string;
-  /** 開けないときの「手がかりをコピー」ボタンと完了トースト */
-  editorCopyHints: string;
-  editorHintsCopied: string;
-  /** 解決したパスがプロジェクト相対で、そのままでは開けないときの案内 */
-  editorNeedsMapping: string;
-  /** 他人のサイト (自分の開発環境でない) でソース位置が相対だったとき */
-  editorRemoteSource: string;
-  /** パスの対応表に ~ が入っていた (エディタは展開しないので必ず失敗する) */
-  editorTildePath: string;
-  /** dev サーバがエディタを開いたとき (パスは表示しない — 解決したのはサーバ側) */
-  /**
-   * dev サーバへ依頼したときの通知。**「開いた」と言わない** — dev サーバは
-   * launch-editor の完了を待たずに 200 を返すので、拡張は結果を知りようがない。
-   */
-  /**
-   * dev サーバへ渡した内容。**成否は言わない** — サーバは launch-editor の完了を
-   * 待たず 200 を返し、フォーカス移動での検知も実測で当てにならなかった
-   * (同じ操作で 2.6 秒 / 8.6 秒 / 10 秒以内に来ない)。渡したパスを見せることが、
-   * 利用者が原因を切り分けられる唯一の材料になる。
-   */
-  editorDevServerSent: string;
-  /** source map 解決の失敗理由 (層を特定できるようにする) */
-  srcMapNoMap: string;
-  srcMapNoMapping: string;
-  srcMapNotLocal: string;
-  srcMapLibrary: string;
-  editorCopySetup: string;
-  editorSetupCopied: string;
-  editorOpenedViaDevServer: string;
-  editorCopyMapping: string;
-  editorMappingCopied: string;
   ownerPanelTitle: string;
   /** 描画元リストが空 (素の DOM / production ビルド) のときの説明 */
   chainEmpty: string;
-  /** 素の DOM 要素にソースジャンプを試みたときの説明 (React でないので原理的に無い) */
-  noSourceDom: string;
-  renderOn: string;
-  renderOnNoDev: string;
-  renderOff: string;
-  recordStart: string;
-  ctrlTitle: string;
-  ctrlRecord: string;
-  ctrlStop: string;
-  ctrlRecording: string;
   /** インスペクトモード中の常設ピル (マウスだけで終了できる導線) */
   inspectPill: string;
   inspectPillClose: string;
-  treeOn: string;
-  treeOnSafe: string;
-  /** production ビルドで名前が minify されツリーが判読不能なときの説明 */
-  treeUnavailableProd: string;
-  treeOff: string;
-  treeTitle: string;
-  statsTitle: string;
-  statsColsSupported: string;
-  statsColsUnsupported: string;
-  statsEmpty: string;
-  /** 記録サマリ行。{renders}=総レンダー数 / {wasted}=無駄レンダー数 / {ms}=自己時間合計 */
-  statsSummary: string;
-  /** 無駄レンダー (parent 巻き込まれ) の説明行 */
-  statsWastedHint: string;
-  /** 列ヘッダ */
-  statsColComponent: string;
-  statsColRenders: string;
-  statsColWasted: string;
-  statsColMs: string;
-  /** AI レポートコピー */
-  statsCopy: string;
-  statsCopied: string;
-  statsCopyFail: string;
   /** Web Vitals ブロック */
   /** ページ上の値ハイライト (issue #10) */
   hlValueLabel: string;
@@ -255,19 +135,6 @@ export interface UiStrings {
   hlDrift: string;
   hlClear: string;
   hlNone: string;
-  vitalsTitle: string;
-  vitalsLongTasks: string;
-  /** 再レンダー原因ラベル (行ツールチップ用) */
-  causeState: string;
-  causeProps: string;
-  causeParent: string;
-  causeMount: string;
-  causeOther: string;
-  /** 行ツールチップの補助 (直近変化)。{list} = キー/インデックス一覧 */
-  changedPropsHint: string;
-  changedHooksHint: string;
-  /** パネル共通の閉じるボタン (aria-label / title) */
-  panelClose: string;
   /** デザインチップの表示名 (DesignProp.label は内部 id のまま、表示層でここに解決) */
   dsColor: string;
   dsBg: string;
@@ -292,92 +159,34 @@ export const DEFAULT_STRINGS: UiStrings = {
   // 案内する操作は実装と 1 対 1 で対応させる。以前は「Click: editor」(実際は ⌘/Ctrl 必須) と
   // 「Alt+Click: rendered-by tree」(ハンドラ不在) を案内しており、画面の指示どおり操作しても
   // 無反応になっていた (Alt+Click は preventDefault されるためページ本来の動作も潰れていた)
-  inspectOn: 'Inspect ON — hover to inspect, Esc to exit. ⌘/Ctrl+Click: open in editor / Alt+Click: what rendered this / ↑↓: parent/child',
+  inspectOn:
+    'Inspect ON — hover to inspect, Esc to exit. Alt+Click: what rendered this / ↑↓: parent/child',
   // 「名前のみ」は嘘だった: production でもデザイン値・CSS 変数名・トークン照合・野良値警告は
   // すべて出る。出ないのは「自作コンポーネント名」と「ソースジャンプ」だけ
   inspectOnSafe:
-    'Inspect ON — React production build: no component names or source jump, but design values and token matching work. Esc to exit',
+    'Inspect ON — React production build: component names are not available, but design values and token matching work. Esc to exit',
   // 素の HTML ページで「本番ビルドだから出ない」と説明していたのは嘘だった (React が無い)
   inspectOnNoReact:
     'Inspect ON — no React on this page. Design values, CSS variable names and grid checks work. Esc to exit',
   inspectOff: 'Inspect OFF',
   noOuterComponent: 'No further outer element',
-  jumpUnresolved: 'Could not resolve source location (React 19 may need the Babel source plugin)',
-  jumpProd: 'Source jump is unavailable on production builds',
+  jumpUnresolved:
+    'Nothing to inspect under the pointer.',
   sourceUnavailable: 'source unavailable',
   prodSafeMode: 'production build (safe mode)',
-  sourceMinified: 'bundled output · run a dev build to jump',
-  editorHint: '⌘/Ctrl+Click to open in editor',
-  editorOpening: 'Sent to your editor: {file}',
-  editorNotOpened:
-    'If nothing opened, your editor may not be installed or its URL scheme is not registered.',
-  editorCopyPath: 'Copy path',
-  editorPathCopied: 'Path copied',
-  editorNeedsMapping: '{path} is a project-relative path, so the editor cannot find it. Open the popup → Advanced → Path mappings and add: {mapping}',
-  editorRemoteSource: 'Source is at {path} in that site’s project — not on this computer, so it cannot be opened.',
-  editorDevServerSent: 'Asked the dev server for {ref}',
-  srcMapNoMap: "Could not fetch the source map for that bundle \u2014 the dev server may not be running.",
-  srcMapNoMapping: "The source map has no entry for that position, so the original line is unknown.",
-  srcMapNotLocal: "The original file is a virtual path, so its location on disk is unknown.",
-  srcMapLibrary:
-    "The position maps into library code, not your own source \u2014 React kept no owner stack for this element.",
-  editorCopySetup: "Copy the setup command",
-  editorSetupCopied: "Copied. Run it, then restart your dev server.",
-  editorOpenedViaDevServer: "Asked the dev server to open it. If nothing opened, its terminal will say why.",
-  editorTildePath: 'The path mapping contains “~”, which editors do not expand — the open will always fail. In the popup → Advanced → Path mappings, replace ~ with the full absolute path (e.g. /Users/you/…).',
-  editorCopyMapping: 'Copy the line',
-  editorMappingCopied: 'Copied — paste it into Path mappings and replace the placeholder with your project path',
-  editorCopyHints: 'Copy search hints',
-  editorHintsCopied: 'Search hints copied — paste into your editor’s search',
-  ownerPanelTitle: 'Rendered by (click to open editor)',
+  sourceMinified:
+    'bundled output',
+  ownerPanelTitle:
+    'Rendered by',
   chainEmpty: 'Nothing to show — this element has no React owner (plain DOM, or a production build with names stripped).',
-  noSourceDom: 'No source location found — not a React dev build, no source annotation attribute (data-source etc.), and no same-origin CSS to open.',
-  renderOn:
-    'Render viz ON — re-rendered elements flash (blue→red = more frequent) / R: record / toggle again to exit',
-  renderOnNoDev: 'Render viz ON — no dev build detected, timing unavailable (flash only)',
-  renderOff: 'Render viz OFF',
-  recordStart: 'Recording — interact to trigger re-renders, press R to stop and see the ranking',
-  ctrlTitle: 'Render viz',
-  ctrlRecord: 'Record',
-  ctrlStop: 'Stop',
-  ctrlRecording: 'REC',
   inspectPill: 'Inspecting — Esc to exit',
   inspectPillClose: 'Exit inspect mode',
-  treeOn: 'Component tree ON — hover a row to highlight, hover the page to locate it. Esc to close',
-  treeOnSafe: 'Component tree ON — no dev build detected, names are estimated',
-  treeUnavailableProd:
-    'Component tree needs a development build — this page is a production build, where React strips component names. Design measurement and token matching still work.',
-  treeOff: 'Component tree OFF',
-  treeTitle: 'Component tree',
-  statsTitle: 'Re-render ranking ({n} screen updates)',
-  statsColsSupported: 'Hover a row for why it re-rendered (state / props / parent)',
-  statsColsUnsupported: 'Production build: render counts and causes are exact, timings need a dev build',
-  statsEmpty: 'No re-renders were recorded',
-  statsSummary: '{renders} renders · {wasted} wasted · {ms}ms self time',
-  statsWastedHint: 'wasted = re-rendered by a parent with identical props → React.memo candidate',
-  statsColComponent: 'component',
-  statsColRenders: 'renders',
-  statsColWasted: 'wasted',
-  statsColMs: 'self ms',
-  statsCopy: 'Copy AI report',
-  statsCopied: 'Report copied — paste it into your AI assistant to start the analysis',
-  statsCopyFail: 'Copy failed — clipboard is unavailable on this page',
   hlValueLabel: "{label} {value}",
   hlCount: "{n} elements",
   hlCapped: "showing {shown} of {total}",
   hlDrift: "measured {measured}, now {now}",
   hlClear: "Clear",
   hlNone: "No visible element uses that value now.",
-  vitalsTitle: 'Page vitals',
-  vitalsLongTasks: 'long tasks',
-  causeState: 'own state (useState/useReducer)',
-  causeProps: 'props changed',
-  causeParent: 'parent re-render (wasted)',
-  causeMount: 'mount',
-  causeOther: 'context/other',
-  changedPropsHint: 'last changed props: {list}',
-  changedHooksHint: 'last changed hooks: {list}',
-  panelClose: 'Close',
   dsColor: 'text color',
   dsBg: 'background',
   dsFont: 'font size',
