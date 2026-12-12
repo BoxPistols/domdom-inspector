@@ -194,8 +194,9 @@ async function detect() {
   }
 
   inspectBtn.disabled = action === 'none';
-  // 計測できないページでパネルだけ開いても、開いた先で「読めません」と言うことになる
-  panelBtn.disabled = action !== 'toggle';
+  // 計測できないページでパネルだけ開いても、開いた先で「読めません」と言うことになる。
+  // 注入で検査するタブ (全サイト許可済みの blob: など) は、注入後にパネルから計測できる
+  panelBtn.disabled = action !== 'toggle' && action !== 'inject';
 }
 
 async function refreshAllSites() {

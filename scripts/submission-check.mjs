@@ -125,7 +125,8 @@ for (const [label, pat] of [
 // ---- ⑤ ネットワーク要求を発行しない (申告の根拠) ---------------------------
 // 4文書 (SECURITY / PRIVACY / STORE_LISTING / PUBLISHING) が「要求を1つも発行しない」と
 // 申告している。ソースと出荷JSの両方を走査し、その根拠が崩れていないかを毎回測る。
-const NET_API = /fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource/;
+// ソース側の grep と同じ語を見る (片方だけ緩いと、そちらを素通りする)
+const NET_API = /fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|axios/;
 
 let netFiles = [];
 try {

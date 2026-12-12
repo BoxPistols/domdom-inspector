@@ -28,6 +28,12 @@ one purpose, and no data is collected for any purpose at all.
 
 None. The extension has no settings to remember and writes nothing to disk.
 
+Versions before 0.5.0 kept their settings in the browser's extension storage (`chrome.storage.local`):
+the editor choice, path mappings, and project folder paths detected on localhost pages. After the
+update to 0.5.0 that data stays in your browser profile until you remove the extension, because an
+extension without the `storage` permission cannot delete it. Version 0.5.0 and later never read it
+and never send it. Removing the extension deletes it.
+
 The extension reads the page's DOM and computed styles in memory to display design values.
 When the page uses React, it also reads React's in-memory component tree to show component
 names as context (and, if enabled, the MUI theme object to derive token names). This
@@ -95,6 +101,8 @@ DomDom Inspector(以下「本拡張機能」)は、web ページの UI 実装を
 ## 本拡張機能が保存するデータ
 
 ありません。記憶する設定が無く、ディスクには何も書きません。
+
+0.5.0より前のバージョンは、設定をブラウザの拡張機能用ストレージ(`chrome.storage.local`)に保存していました。保存していたのは、エディタの選択、パスの対応表、localhostのページから検出したプロジェクトのフォルダのパスです。0.5.0に更新した後も、このデータは拡張機能を削除するまでブラウザのプロファイルに残ります。`storage`権限を持たない拡張機能はこれを消せないためです。0.5.0以降はこのデータを読まず、送信もしません。拡張機能を削除すると消えます。
 
 デザイン値の表示のためにページの DOM と computed style をメモリ上で読み取ります。ページが
 React を使用している場合は、コンポーネント名の補足表示のために React のメモリ上のコンポーネント
