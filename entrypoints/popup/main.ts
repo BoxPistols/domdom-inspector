@@ -22,7 +22,7 @@ const allSitesEl = $<HTMLInputElement>('allSites');
  *   inject: 登録できないタブ (blob: / URLを返さないタブ) へその場で注入する
  *   none:   検査できない
  */
-type Action = 'toggle' | 'grant' | 'inject' | 'none';
+type Action = 'toggle' | 'inject' | 'none';
 let action: Action = 'none';
 let siteOrigin: string | null = null;
 let siteTabId: number | null = null;
@@ -50,13 +50,20 @@ function setStatus(mark: '●' | '○' | '–', key: MsgKey) {
 
 /** content scriptを現在のタブへその場で注入する (登録は以後のロードにしか効かないため) */
 async function inject(tabId: number, allFrames: boolean) {
+  try {
+    await injectInto({ tabId, allFrames });
+  } catch (e) {
+    // activeTabで注入するとき、別オリジンのiframeには権限が無い。トップフレームだけで入れ直す
+    if (!allFrames) throw e;
+    await injectInto({ tabId, frameIds: [0] });
+  }
+}
+
+async function injectInto(target: Parameters<typeof browser.scripting.executeScript>[0]['target']) {
   // filesは先頭スラッシュが必須
+  await browser.scripting.executeScript({ target, files: ['/content-scripts/bridge.js'] });
   await browser.scripting.executeScript({
-    target: { tabId, allFrames },
-    files: ['/content-scripts/bridge.js'],
-  });
-  await browser.scripting.executeScript({
-    target: { tabId, allFrames },
+    target,
     files: ['/content-scripts/inspector.js'],
     world: 'MAIN',
   });
@@ -109,29 +116,9 @@ async function toggleInspect(tabId: number) {
   }
 }
 
-async function grantAndStart(tabId: number, origin: string) {
-  const pattern = `${origin}/*`;
-  let granted = false;
-  try {
-    // awaitを挟まずに呼ぶ (ユーザー操作のコンテキストを保つ)
-    granted = await browser.permissions.request({ origins: [pattern] });
-  } catch {
-    setStatus('–', 'permError');
-    return;
-  }
-  if (!granted) {
-    setStatus('○', 'permDenied');
-    return;
-  }
-  // idの規則は background.ts の restoreRegistrations と揃える
-  await register(`dyn_${origin.replace(/[^a-z0-9]/gi, '_')}`, pattern);
-  await injectAndStart(tabId);
-}
-
 inspectBtn.addEventListener('click', () => {
   if (siteTabId === null) return;
   if (action === 'toggle') void toggleInspect(siteTabId);
-  else if (action === 'grant' && siteOrigin) void grantAndStart(siteTabId, siteOrigin);
   else if (action === 'inject') void injectAndStart(siteTabId);
 });
 
@@ -146,6 +133,9 @@ panelBtn.addEventListener('click', () => {
     return;
   }
   void browser.sidePanel.open({ tabId: siteTabId }).catch(fail);
+  // 未注入のタブでは、パネルから計測できるよう注入だけしておく (検査モードは始めない)。
+  // sidePanel.open より後に呼ぶ: 先にawaitするとユーザー操作が失効して開けない
+  if (action === 'inject') void inject(siteTabId, true).catch(() => {});
 });
 
 /** 対象タブを調べ、主ボタンの動作と状態の文言を決める */
@@ -191,8 +181,12 @@ async function detect() {
         .contains({ origins: [`${siteOrigin}/*`] })
         .catch(() => false);
     }
-    action = granted ? 'toggle' : 'grant';
-    setStatus(granted ? '●' : '○', granted ? 'popupReady' : 'popupNeedsGrant');
+    // 未許可のサイトでも、popupを開いた時点でChromeがこのタブにだけ一時的な権限
+    // (activeTab) を与えるので、許可を求めずにその場で注入できる。以前は許可ダイアログを
+    // 出していたが、ダイアログが出るとpopupが閉じて以降の処理が止まり、許可だけ残って
+    // 何も始まらなかった
+    action = granted ? 'toggle' : 'inject';
+    setStatus(granted ? '●' : '○', granted ? 'popupReady' : 'popupThisTabOnly');
   }
 
   inspectBtn.disabled = action === 'none';

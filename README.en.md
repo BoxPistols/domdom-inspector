@@ -53,8 +53,8 @@ Manual loading: after `pnpm build`, open `chrome://extensions` → enable Develo
 Permissions are minimized. Only `localhost` / `127.0.0.1` are enabled automatically by default:
 
 1. Open the site you want to inspect, click the extension icon → "Inspect this page"
-2. The first time on a site, Chrome asks for permission to read it. Once you allow it, inspecting starts right away (no prompt on that origin from then on)
-3. To skip the per-site prompt, turn on the "Allow on all sites" switch in the popup (optional)
+2. Inspecting starts right away with no permission prompt. The shortcut (Alt+Shift+I) does the same. It runs on the temporary access (`activeTab`) Chrome gives to that tab when you press the button or the shortcut
+3. To use the right-click item and the coverage panel on any site without pressing the button first, turn on the "Allow on all sites" switch in the popup (optional)
 
 The extension only reads the page — it never stores page content and never executes remote code. It issues no network requests at all and stores nothing. `pnpm check:submission` scans the shipped JS to confirm it contains no `fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`. See [`SECURITY.md`](./SECURITY.md).
 

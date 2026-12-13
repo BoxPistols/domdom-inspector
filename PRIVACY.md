@@ -21,8 +21,9 @@ one purpose, and no data is collected for any purpose at all.
 - Nothing is stored. The extension has no settings and does not hold the `storage`
   permission. What it reads from a page is kept in memory only while it is displayed.
 - **Localhost works out of the box; other sites are opt-in.** The extension activates
-  automatically on `localhost` / `127.0.0.1`. Any other site is inspected only after you
-  explicitly enable it, and even then it only reads the page — page content is never stored.
+  automatically on `localhost` / `127.0.0.1`. Any other site is inspected only when you
+  press "Inspect this page" or the shortcut on that tab (or turn on "Allow on all sites"),
+  and even then it only reads the page — page content is never stored.
 
 ## Data the extension stores
 
@@ -95,7 +96,7 @@ DomDom Inspector(以下「本拡張機能」)は、web ページの UI 実装を
 - 何も保存しません。設定項目が無く、`storage`権限も持ちません。ページから読んだ値は、
   表示している間メモリ上に置くだけです。
 - **localhost は自動、その他のサイトはオプトインです。** `localhost` / `127.0.0.1` では自動で
-  有効化されます。その他のサイトはあなたが明示的に許可した時のみ検査対象になり、その場合も
+  有効化されます。その他のサイトは、そのタブで「このページを検査」かショートカットを押した時(または「すべてのサイトで使う」をオンにした時)のみ検査対象になり、その場合も
   ページを読むだけです。ページ内容を保存することはありません。
 
 ## 本拡張機能が保存するデータ
@@ -127,7 +128,7 @@ React を使用している場合は、コンポーネント名の補足表示�
   生じません。計測結果はメモリ上にのみ保持し、保存も送信もしません。
 - ホストアクセス — `localhost` / `127.0.0.1` は静的コンテンツスクリプトで対応。その他の
   オリジンは `optional_host_permissions`(`*://*/*`)で対応しますが、これは **既定では未付与** で、
-  そのサイトで初めて「このページを検査」を押した時、または「すべてのサイトで使う」をオンにした時のみ要求します。
+  「すべてのサイトで使う」をオンにした時のみ要求します。個々のサイトは、ボタンやショートカットを押した時にChromeがそのタブにだけ与える一時的な権限(`activeTab`)で検査します。
 
 リモートコードの取得・実行は行いません。ページの読み取りは画面オーバーレイの描画のためだけに行い、
 ページ内容はどのオリジンでも保存・送信しません。ネットワーク要求を発行しないので、

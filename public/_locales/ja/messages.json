@@ -12,7 +12,7 @@
     "message": "この要素を検査"
   },
   "hintAllSites": {
-    "message": "サイトごとの許可を省きます。Chromeは「すべてのサイトを読み取れる」と警告しますが、読むのは検査するページだけで、送信も保存もしません。"
+    "message": "すべてのページにインスペクタを入れておき、右クリックの「この要素を検査」とカバレッジのパネルを、ボタンを押さずに使えるようにします。Chromeは「すべてのサイトを読み取れる」と警告しますが、読むのは検査するページだけで、送信も保存もしません。"
   },
   "permDenied": {
     "message": "許可されませんでした。"
@@ -300,14 +300,14 @@
   "popupReady": {
     "message": "このページで使えます。"
   },
-  "popupNeedsGrant": {
-    "message": "このサイトでは初回のみ、Chromeが読み取りの許可を確認します。"
-  },
   "labelAllSites": {
     "message": "すべてのサイトで使う"
   },
   "helpLocale": {
     "message": "ja",
     "description": "Language of the help text in the popup. Must be the folder name of this locale."
+  },
+  "popupThisTabOnly": {
+    "message": "このタブで検査できます。許可の確認はありません。"
   }
 }

@@ -84,15 +84,16 @@ PRIVACY
 - No telemetry, no servers of our own, no tracking.
 - The extension makes no network requests at all, and it stores nothing. It has no
   backend and no settings.
-- Localhost works out of the box. Any other site is inspected only
-  after you allow it: the first time you press "Inspect this page" on a site,
-  Chrome asks for permission to read it. Even then the extension only reads the
-  page — it never stores page content or runs remote code.
+- Localhost works out of the box. Any other site is inspected only when you
+  press "Inspect this page" or the shortcut on that tab, or use the right-click
+  item after turning on "Allow on all sites". Even then the extension
+  only reads the page — it never stores page content or runs remote code.
 ```
 
 **Permission justification (for review):**
-- `activeTab`: read the current tab's origin from the popup when you open it.
-- `scripting`: inject the inspector into origins you have enabled.
+- `activeTab`: when you press "Inspect this page" or the keyboard shortcut, inspect that one
+  tab without asking for broad host access.
+- `scripting`: inject the inspector into that tab (and into origins you have enabled).
 - `contextMenus`: add "Inspect this element" to the right-click menu. This grants no
   additional access to pages, and the item is shown only where the inspector actually
   runs (localhost plus origins you enabled).
@@ -101,8 +102,9 @@ PRIVACY
   access to pages (the permission carries no user-facing warning), and the panel is opened
   only from the popup.
 - `optional_host_permissions` (`*://*/*`): not granted by default; requested only when
-  you press "Inspect this page" on a site for the first time, or turn on "Allow on all
-  sites", so deployed apps can be inspected. localhost is covered by a static content script.
+  you turn on "Allow on all sites", which loads the inspector on every page so the
+  right-click item and the coverage panel work without pressing the button first.
+  localhost is covered by a static content script.
 - No remote code and no network requests. The shipped JS contains no `fetch`,
   `XMLHttpRequest`, `WebSocket` or `sendBeacon` call. Nothing is stored, so the `storage`
   permission is not requested.
@@ -187,10 +189,10 @@ DomDom Inspector は、web ページの UI 実装を検査するツールです�
 プライバシー
 - テレメトリ・独自サーバー・トラッキングなし。
 - ネットワーク要求を1つも発行せず、何も保存しません。バックエンドも設定項目もありません。
-- localhostはそのまま動作。その他のサイトは、あなたが許可した時のみ
-  検査対象になります。そのサイトで初めて「このページを検査」を押すと、Chromeが読み取りの
-  許可を確認します。その場合もページを読むだけで、ページ内容の保存・リモートコード実行は
-  行いません。
+- localhostはそのまま動作。その他のサイトは、そのタブで「このページを検査」か
+  ショートカットを押した時、または「すべてのサイトで使う」をオンにして右クリックの
+  「この要素を検査」を選んだ時のみ検査対象になります。その場合もページを読むだけで、
+  ページ内容の保存・リモートコード実行は行いません。
 ```
 
 **単一目的 (Single purpose — 上記英文の対訳。CWS への入力は英文):**

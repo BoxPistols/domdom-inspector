@@ -12,7 +12,7 @@
     "message": "Inspect this element"
   },
   "hintAllSites": {
-    "message": "Skips the per-site permission. Chrome will warn that the extension can read all sites; it only reads the page you inspect, and sends or stores nothing."
+    "message": "Loads the inspector on every page, so the right-click item and the coverage panel work without pressing the button first. Chrome warns that the extension can read all sites; it only reads the page you inspect, and sends and stores nothing."
   },
   "permDenied": {
     "message": "Permission was not granted."
@@ -300,14 +300,14 @@
   "popupReady": {
     "message": "Ready on this page."
   },
-  "popupNeedsGrant": {
-    "message": "First time on this site: Chrome will ask for permission to read it."
-  },
   "labelAllSites": {
     "message": "Allow on all sites"
   },
   "helpLocale": {
     "message": "en",
     "description": "Language of the help text in the popup. Must be the folder name of this locale."
+  },
+  "popupThisTabOnly": {
+    "message": "You can inspect this tab. No permission prompt is needed."
   }
 }
