@@ -1,4 +1,4 @@
-// popupは入口だけを持つ: 対象ページの状態 / 検査の開始 / カバレッジのパネル / 全サイトの許可。
+// popupは入口だけを持つ: 対象ページの状態 / 検査の開始 / 全サイトの許可。
 // 設定項目は置かない (表示設定は issue #12、トークン貼り付けは issue #13)。
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -11,15 +11,13 @@ const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const hostEl = $('host');
 const statusEl = $('status');
 const inspectBtn = $<HTMLButtonElement>('inspect');
-const panelBtn = $<HTMLButtonElement>('openPanel');
 const allSitesEl = $<HTMLInputElement>('allSites');
 
 /**
  * 主ボタンが押されたときに行うこと。**表示時に決めておく** — `permissions.request` は
  * ユーザー操作の直後 (awaitを挟まず) に呼ぶ必要があり、押されてから調べると失効する。
  *   toggle: content scriptが入っている前提で切り替える (localhost / 許可済み)
- *   grant:  このサイトの許可を求めてから注入して始める
- *   inject: 登録できないタブ (blob: / URLを返さないタブ) へその場で注入する
+ *   inject: content scriptが居ないタブへ、その場で注入して始める (activeTab)
  *   none:   検査できない
  */
 type Action = 'toggle' | 'inject' | 'none';
@@ -122,22 +120,6 @@ inspectBtn.addEventListener('click', () => {
   else if (action === 'inject') void injectAndStart(siteTabId);
 });
 
-/**
- * カバレッジのパネルを開く (issue #10)。**awaitを挟まずに `sidePanel.open()` を呼ぶ** —
- * `permissions.request` と同じで、awaitを跨ぐとユーザー操作が失効して無言で拒否される。
- */
-panelBtn.addEventListener('click', () => {
-  const fail = () => setStatus('–', 'panelOpenFailed');
-  if (siteTabId === null) {
-    fail();
-    return;
-  }
-  void browser.sidePanel.open({ tabId: siteTabId }).catch(fail);
-  // 未注入のタブでは、パネルから計測できるよう注入だけしておく (検査モードは始めない)。
-  // sidePanel.open より後に呼ぶ: 先にawaitするとユーザー操作が失効して開けない
-  if (action === 'inject') void inject(siteTabId, true).catch(() => {});
-});
-
 /** 対象タブを調べ、主ボタンの動作と状態の文言を決める */
 async function detect() {
   action = 'none';
@@ -190,9 +172,6 @@ async function detect() {
   }
 
   inspectBtn.disabled = action === 'none';
-  // 計測できないページでパネルだけ開いても、開いた先で「読めません」と言うことになる。
-  // 注入で検査するタブ (全サイト許可済みの blob: など) は、注入後にパネルから計測できる
-  panelBtn.disabled = action !== 'toggle' && action !== 'inject';
 }
 
 async function refreshAllSites() {

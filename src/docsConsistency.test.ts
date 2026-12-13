@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * 公開に使う文書が、出荷物に無い機能を載せていないこと。
  *
- * v0.5.0でエディタ連携・レンダー計測・AI監査の実装を削除した。掲載文やプライバシーの
+ * v0.5.0でエディタ連携・レンダー計測・AI監査の実装を、v0.6.0でカバレッジのパネルを削除した。掲載文やプライバシーの
  * 申告に削除済みの機能が残ると、審査に出す文書が出荷物と食い違う。ビルドもテストも
  * 通るので、文書だけを走査して機械で保つ。
  *
@@ -30,6 +30,10 @@ const REMOVED = [
   /LAUNCH_EDITOR|REACT_EDITOR/,
   /⌘\/Ctrl\+(Click|クリック)/,
   /Cmd\/Ctrl\+(Click|クリック)/,
+  // v0.6.0で削除したカバレッジのパネル。権限名とファイル名で指す
+  /\bsidePanel\b/,
+  /entrypoints\/sidepanel/,
+  /src\/(coverage|coverageView|panelState|scanClient|designScan|designHighlight)\.ts/,
 ];
 
 describe('公開に使う文書が削除済みの機能を載せていない', () => {
@@ -42,6 +46,7 @@ describe('公開に使う文書が削除済みの機能を載せていない', (
       '送信 API は `src/openInEditor.ts` の 1 ファイルに集約',
       '実装は `src/render-bundle/` に温存',
       '- Open in editor: Cmd/Ctrl+Click an element',
+      '| `sidePanel` | カバレッジのパネルを開く |',
     ];
     for (const line of samples) {
       expect({ line, caught: REMOVED.some((re) => re.test(line)) }).toEqual({ line, caught: true });

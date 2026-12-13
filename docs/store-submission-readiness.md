@@ -43,7 +43,7 @@ pnpm e2e                                                  # 実 Chromium に拡�
 | ✅ unit テスト (vitest + happy-dom) | 純ロジック。既知正解値で校正 |
 | ✅ typecheck (`tsc --noEmit`) | 型 |
 | ✅ build | `.output/chrome-mv3` + 同期フォルダへの展開 |
-| ✅ e2e (実 Chromium) | バッジ / 変数名カスケード / 右クリック / **iframe のモード同期** / popup / カバレッジ / 偽装辞書の無効化 |
+| ✅ e2e (実 Chromium) | バッジ / 変数名カスケード / 右クリック / **iframe のモード同期** / popup / 偽装辞書の無効化 |
 | ✅ 提出 zip | 版数一致・危険物ゼロ (source map / .env / テスト / .DS_Store) を `check:submission` が実測 |
 
 ## 2. manifest (ビルド成果物の実測)
@@ -51,7 +51,7 @@ pnpm e2e                                                  # 実 Chromium に拡�
 | 項目 | 値 |
 |---|---|
 | ✅ version | `package.json` ↔ manifest ↔ zip の一致を実測 |
-| ✅ permissions | `storage` / `activeTab` / `scripting` / `contextMenus` / `sidePanel` |
+| ✅ permissions | `activeTab` / `scripting` / `contextMenus` |
 | ✅ optional_host_permissions | `*://*/*` (**既定では未付与**) |
 | ✅ minimum_chrome_version | `119` (依存 API の下限の最大値 = `matchOriginAsFallback`) |
 | ✅ default_locale | `en` |
@@ -68,9 +68,9 @@ pnpm e2e                                                  # 実 Chromium に拡�
 | ✅ 掲載文内の競合名・誇張表現 | **なし** (react-scan / React DevTools / best / 最高 / No.1 等を機械検索) |
 | ✅ 単一目的の四者同一 | `STORE_LISTING.md` / `PUBLISHING.md` §4-2 / `PRIVACY.md` / `SECURITY.md` |
 | ✅ Data usage 申告 | **全カテゴリ「収集しない」** |
-| ✅ 送信経路 | **第三者へはゼロ**。要求は 2 種類 (エディタ起動依頼 / source map 取得) で、どちらも利用者自身のローカル dev サーバ宛て・`looksLocalDev` ガードの内側 (grep で再現可能) |
-| ✅ 永続化するもの | ユーザー設定のみ (ページ由来のデータなし) |
-| ✅ v1 に無い機能の宣言 | **全廃** (ツリー / レンダー計測 / AI / トークン貼り付け。カバレッジは side panel として v1 に復帰済みのため掲載文に**含める**) |
+| ✅ 送信経路 | **ゼロ**。出荷JSに`fetch(` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`が無いことを`check:submission`が走査する |
+| ✅ 永続化するもの | なし (`storage`権限を持たない) |
+| ✅ v1 に無い機能の宣言 | **全廃** (ツリー / レンダー計測 / AI / トークン貼り付け / エディタ連携 / カバレッジのパネル) |
 
 ## 4. スクリーンショット (自動生成済み)
 

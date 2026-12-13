@@ -52,16 +52,16 @@ transmitted**.
 
 ## Permissions
 
-- `activeTab` — to read the current tab's origin when you open the popup.
-- `scripting` — to inject the inspector into origins you have enabled.
+- `activeTab` — to inspect the tab where you press "Inspect this page" or the shortcut, without
+  asking for broad host access.
+- `scripting` — to inject the inspector into that tab, and into every page when "Allow on all
+  sites" is on.
 - `contextMenus` — to add "Inspect this element" to the right-click menu. This grants no additional access to page content.
-- `sidePanel` — to show the coverage result next to the page being measured. This grants no
-  additional access to page content, and the result is held in memory only — it is never
-  stored and never sent.
 - Host access — `localhost` / `127.0.0.1` is covered by a static content script. Any other
   origin is covered by `optional_host_permissions` (`*://*/*`), which is **not granted by
-  default** and is requested only when you press "Inspect this page" on a site for the first
-  time, or turn on "Allow on all sites".
+  default** and is requested only when you turn on "Allow on all sites". Individual sites are
+  inspected on the temporary access (`activeTab`) Chrome gives to that tab when you press the
+  button or the shortcut.
 
 The extension does not fetch or execute any remote code, and reads the page only to render
 the on-screen overlay — page content is never stored, and never transmitted, on any origin.
@@ -120,12 +120,10 @@ React を使用している場合は、コンポーネント名の補足表示�
 
 ## 権限
 
-- `activeTab` — ポップアップを開いた時に現タブの origin を取得するため。
-- `scripting` — あなたが有効化したオリジンにインスペクタを注入するため。
+- `activeTab` — 「このページを検査」かショートカットを押したタブだけを、広いホスト権限なしで検査するため。
+- `scripting` — そのタブと、「すべてのサイトで使う」をオンにしたときはすべてのページへ、インスペクタを注入するため。
 - `contextMenus` — 右クリックメニューに「この要素を検査」を追加するため。ページ内容への
   追加アクセス権は生じません。
-- `sidePanel` — 計測結果を対象ページと並べて表示するため。ページ内容への追加アクセス権は
-  生じません。計測結果はメモリ上にのみ保持し、保存も送信もしません。
 - ホストアクセス — `localhost` / `127.0.0.1` は静的コンテンツスクリプトで対応。その他の
   オリジンは `optional_host_permissions`(`*://*/*`)で対応しますが、これは **既定では未付与** で、
   「すべてのサイトで使う」をオンにした時のみ要求します。個々のサイトは、ボタンやショートカットを押した時にChromeがそのタブにだけ与える一時的な権限(`activeTab`)で検査します。

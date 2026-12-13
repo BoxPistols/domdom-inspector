@@ -128,13 +128,6 @@ export interface UiStrings {
   inspectPill: string;
   inspectPillClose: string;
   /** Web Vitals ブロック */
-  /** ページ上の値ハイライト (issue #10) */
-  hlValueLabel: string;
-  hlCount: string;
-  hlCapped: string;
-  hlDrift: string;
-  hlClear: string;
-  hlNone: string;
   /** デザインチップの表示名 (DesignProp.label は内部 id のまま、表示層でここに解決) */
   dsColor: string;
   dsBg: string;
@@ -181,12 +174,6 @@ export const DEFAULT_STRINGS: UiStrings = {
   chainEmpty: 'Nothing to show — this element has no React owner (plain DOM, or a production build with names stripped).',
   inspectPill: 'Inspecting — Esc to exit',
   inspectPillClose: 'Exit inspect mode',
-  hlValueLabel: "{label} {value}",
-  hlCount: "{n} elements",
-  hlCapped: "showing {shown} of {total}",
-  hlDrift: "measured {measured}, now {now}",
-  hlClear: "Clear",
-  hlNone: "No visible element uses that value now.",
   dsColor: 'text color',
   dsBg: 'background',
   dsFont: 'font size',

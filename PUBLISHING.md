@@ -98,7 +98,7 @@ pnpm build       # .output/chrome-mv3
 - [ ] lint / test / typecheck / build が通る
 - [ ] `public/icon/{16,32,48,96,128}.png` が存在する
 - [ ] `public/_locales/{en,ja}/messages.json` が存在する
-- [ ] 本番 manifest の permissions が `activeTab`/`scripting`/`contextMenus`/`sidePanel` + `optional_host_permissions: *://*/*`(`.output/chrome-mv3/manifest.json` で確認。正当化は SECURITY.md)
+- [ ] 本番manifestのpermissionsが`activeTab`/`scripting`/`contextMenus` + `optional_host_permissions: *://*/*`(`.output/chrome-mv3/manifest.json`で確認。正当化はSECURITY.md)
 - [ ] `minimum_chrome_version` が manifest に入っている(依存 API の下限。現在 119)
 - [ ] `package.json` の `version` が公開したい版になっている(`CHANGELOG.md` の最新と一致)
 - [ ] **未 push のコミットが無い** — `PRIVACY.md` を GitHub Pages で公開する場合、
@@ -188,9 +188,7 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
   ユーザーが指した要素の色/余白/角丸/タイポグラフィを読み取り、ページから見つかった
   デザイントークンと突合する。」
   - **v1 の搭載機能はすべてこの 1 目的に奉仕する**ことを示す: MUI テーマ自動取得は
-    ページ自身から照合辞書を作るため / カバレッジ side panel は同じ要素単位の計測を
-    ページ全体へ集計するため (issue #10 で復帰済み — STORE_LISTING の Single purpose に
-    含めてある) / 右クリックメニューはポインタの下の要素で同じ計測を始めるため。
+    ページ自身から照合辞書を作るため / 右クリックメニューはポインタの下の要素で同じ計測を始めるため。
   - コンポーネントツリー、レンダープロファイリング、エディタ連携はv0.5.0で実装を削除したので
     申告に含めない。再導入するなら、この単一目的も同時に広げ直すこと
     (2026-08-01施行の新ポリシー: 収集データは開示済み単一目的に厳密に必要な範囲のみ)
@@ -199,10 +197,7 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
   - `scripting`: そのタブ(と「すべてのサイトで使う」をオンにした時)へのインスペクタ注入
   - `contextMenus`: 右クリックに「この要素を検査」を追加
     (ページへのアクセス権限は増えない。メニューは実際に動作する範囲にのみ表示)
-  - `sidePanel`: カバレッジ計測の結果を対象ページと並べて表示するため
-    (ページへのアクセス権限は増えない。パネルは popup の「カバレッジのパネルを開く」
-    からのみ開く。結果はメモリ内のみ — 保存も送信もしない)
-  - `optional_host_permissions` (`*://*/*`): すべてのページにインスペクタを入れておき、右クリックとパネルをボタンなしで使うため。既定未付与で、
+  - `optional_host_permissions` (`*://*/*`): すべてのページにインスペクタを入れておき、右クリックの「この要素を検査」をボタンなしで使うため。既定未付与で、
     「すべてのサイトで使う」をオンにした時のみ要求。個々のサイトは`activeTab`で検査する
     (localhostは静的コンテンツスクリプトで対応)
 - **リモートコード**: 「使用しない」を選択(動的コード取得なし。拡張はネットワーク要求を
@@ -242,16 +237,12 @@ How to test:
 3. Inspecting starts right away — just hover any element and a
    badge shows its measured design values. (Press Esc to exit; press "Inspect
    this page" or Alt+Shift+I to start again.)
-4. Or right-click any element and choose "Inspect this element" — same result
-   without the keyboard.
+4. On localhost, or after turning on "Allow on all sites" in the popup, right-click
+   any element and choose "Inspect this element" — same result without the keyboard.
 5. On a page built with MUI, the badge additionally shows design-token names
    (palette / spacing / radius / typography) read from the app's own theme —
    no configuration needed.
-6. Click "Open coverage panel" in the popup, then "Measure this page": the side
-   panel aggregates the same measurement over the whole page (per-family match
-   rates and the values that drift the most). "Show on page" highlights the
-   elements behind a number. The result is held in memory only.
-7. The extension makes no network requests and stores nothing; there are no
+6. The extension makes no network requests and stores nothing; there are no
    settings to configure.
 Note: localhost / 127.0.0.1 works without step 2 (static content script).
 ```

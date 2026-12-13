@@ -19,9 +19,9 @@
 >   Authentication informationの2カテゴリが必要になる →
 >   https://github.com/BoxPistols/domdom-inspector/issues/11
 >
-> **トークンカバレッジ計測は side panel として v1 に復帰済み** (issue #10 完了)。
-> 掲載文・単一目的・権限正当化 (`sidePanel`) に**含める**。集計はメモリ内のみで、
-> データ申告 (全カテゴリ「収集しない」) は変わらない。
+> - トークンカバレッジ(ページ全体の一致率を出すサイドパネル)。v0.6.0で削除した。照合の
+>   辞書がMUIのテーマに限られ、「どのページのDOMでも読める」という掲載の軸と合わないため。
+>   戻すなら、ページで宣言されたCSS変数を辞書にする形で検討する
 >
 > **「Single purpose」と「Data usage disclosure」は下記が確定文言。**
 > `PUBLISHING.md` §4-2 / `PRIVACY.md` / `SECURITY.md` と**四者同一**であること。
@@ -52,7 +52,8 @@ INSPECT DESIGN VALUES (Alt+Shift+I)
 - Rogue-value detection: spacing that is not a multiple of 4px is flagged,
   so design-system drift is visible at a glance.
 - ↑/↓ move the selection to the parent / child element.
-- Or right-click any element and choose "Inspect this element" — no keyboard needed.
+- On localhost, or with "Allow on all sites" on, right-click any element and choose
+  "Inspect this element" — no keyboard needed.
 - Alt+Click lists the components that rendered the element. On React development
   builds the badge also shows the source file name and line number (display only).
 - Elements inside open shadow roots and inside iframes are inspected too.
@@ -66,14 +67,6 @@ MATCH AGAINST YOUR DESIGN TOKENS — ZERO CONFIG
   DevTools or reading CSS.
 - On pages without a theme, the badge still shows the declared CSS variable
   name behind each value, plus off-grid spacing warnings.
-
-TOKEN COVERAGE PANEL
-- Click "Open coverage panel" in the popup to aggregate the same measurement
-  over the whole page: per-family match rates (color / spacing / radius /
-  typography) against the tokens found on the page.
-- The values that drift the most are listed with the nearest token, and
-  "Show on page" highlights the elements behind a number — so you can verify
-  every rate on the page itself.
 
 WORKS ANYWHERE
 - Any site, any styling method. React apps (dev or production build) and
@@ -97,13 +90,9 @@ PRIVACY
 - `contextMenus`: add "Inspect this element" to the right-click menu. This grants no
   additional access to pages, and the item is shown only where the inspector actually
   runs (localhost plus origins you enabled).
-- `sidePanel`: show the coverage result **next to** the page being measured, so the user can
-  check a number against the page itself without the panel closing. This grants no additional
-  access to pages (the permission carries no user-facing warning), and the panel is opened
-  only from the popup.
 - `optional_host_permissions` (`*://*/*`): not granted by default; requested only when
   you turn on "Allow on all sites", which loads the inspector on every page so the
-  right-click item and the coverage panel work without pressing the button first.
+  right-click item works without pressing the button first.
   localhost is covered by a static content script.
 - No remote code and no network requests. The shipped JS contains no `fetch`,
   `XMLHttpRequest`, `WebSocket` or `sendBeacon` call. Nothing is stored, so the `storage`
@@ -113,8 +102,7 @@ PRIVACY
 design system that page is built on — read the values of the element the user points at
 (colors, spacing, border-radius, typography) and match them against the design tokens found
 on the page. Every feature serves that one purpose: MUI theme auto-detection builds the
-token dictionary from the page itself; the coverage side panel aggregates the same
-per-element measurement over the whole page; the right-click menu starts the same
+token dictionary from the page itself; the right-click menu starts the same
 measurement on the element under the pointer. All inspection is local and read-only:
 the extension makes no network requests and stores nothing.
 
@@ -175,12 +163,6 @@ DomDom Inspector は、web ページの UI 実装を検査するツールです�
 - テーマが無いページでも、値の背後で宣言されている CSS 変数名と、
   グリッド外の余白警告は表示されます。
 
-トークンカバレッジ パネル
-- popup の「カバレッジのパネルを開く」で、同じ計測をページ全体に集計します:
-  色 / 余白 / 角丸 / タイポグラフィごとの、ページ内トークンへの一致率。
-- 直すと効く値は最近傍トークン付きで一覧され、「ページ上で示す」でその値を使っている
-  要素をハイライト — どの率も自分の目でページ上で検算できます。
-
 どこでも動作
 - サイト・スタイル手法を問いません。React アプリ (開発・本番ビルドとも) でも
   React を使わないページでも動作します。React がある場合はコンポーネント名も
@@ -199,8 +181,7 @@ DomDom Inspector は、web ページの UI 実装を検査するツールです�
 web ページの UI のデザイン値を計測し、そのページが依拠するデザインシステムと照合する —
 利用者が指した要素の値 (色 / 余白 / 角丸 / タイポグラフィ) を読み取り、ページから
 見つけたデザイントークンと照合する。全機能がこの単一目的に奉仕する: MUI テーマ自動取得は
-ページ自身からトークン辞書を組み立て、カバレッジ side panel は同じ要素単位の計測を
-ページ全体へ集計し、右クリックメニューはポインタの下の要素で同じ計測を始める。
+ページ自身からトークン辞書を組み立て、右クリックメニューはポインタの下の要素で同じ計測を始める。
 検査はすべてローカルの読み取り専用で、拡張はネットワーク要求を発行せず、何も保存しない。
 
 **データ利用の申告 (対訳):** 全カテゴリを「収集しない」。拡張はネットワーク要求を発行せず、
@@ -222,7 +203,7 @@ web ページの UI のデザイン値を計測し、そのページが依拠す
 
 - [x] `default_locale: en` + `_locales/en`, `_locales/ja`
 - [x] アイコン 16/32/48/96/128
-- [x] permissions は `activeTab`/`scripting`/`contextMenus`/`sidePanel`(host は localhost 静的 + `optional_host_permissions: *://*/*` はユーザー明示許可時のみ)。正当化は SECURITY.md
+- [x] permissionsは`activeTab`/`scripting`/`contextMenus`(hostはlocalhost静的 + `optional_host_permissions: *://*/*`はユーザー明示許可時のみ)。正当化はSECURITY.md
 - [ ] デベロッパー登録($5)・ダッシュボードへの入力・送信 (人間の操作。手順は PUBLISHING.md)
 
 ## 将来機能 (このリスティングには含めない)
@@ -240,11 +221,10 @@ v0.5.0で実装を削除したもの(コードはgitの履歴にある)。掲載
   再導入の検討はissue #4 / #5
 - BYOK AIデザイン監査 — https://github.com/BoxPistols/domdom-inspector/issues/11
 
-(トークンカバレッジ計測は **side panel として v1 に復帰済み** —
-https://github.com/BoxPistols/domdom-inspector/issues/10 完了。掲載文に含めてある)
+v0.6.0で削除したもの: トークンカバレッジ(ページ全体の一致率を出すサイドパネル)。
 
 **搭載しているもの**: ホバーバッジ (デザイン値 + トークン照合注釈 + 野良値警告) /
-トークンカバレッジのside panel / 右クリックメニュー / ↑↓の親子ナビ / Alt+Clickの描画元一覧 /
+右クリックメニュー / ↑↓の親子ナビ / Alt+Clickの描画元一覧 /
 MUI テーマ自動取得 /
 判断の根拠は `docs/assessment-20260802-store-readiness.md` と
 `docs/ROADMAP.md`。
