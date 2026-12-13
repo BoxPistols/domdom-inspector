@@ -15,7 +15,6 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 - **MUI theme auto-detection** — when the page uses MUI, the theme (palette / spacing / border radius / font sizes) is read from its `ThemeProvider` and merged into token matching automatically — nothing to paste or configure
 - **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens
 - Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
-- Token coverage panel — "Open coverage panel" in the popup aggregates the same measurement over the whole page in a side panel
 - Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
 - **Parent/child navigation** — `↑` moves to the parent element, `↓` back to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
 - **Works anywhere** — React apps (dev or production build) and non-React pages alike. When React is present, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
@@ -54,7 +53,7 @@ Permissions are minimized. Only `localhost` / `127.0.0.1` are enabled automatica
 
 1. Open the site you want to inspect, click the extension icon → "Inspect this page"
 2. Inspecting starts right away with no permission prompt. The shortcut (Alt+Shift+I) does the same. It runs on the temporary access (`activeTab`) Chrome gives to that tab when you press the button or the shortcut
-3. To use the right-click item and the coverage panel on any site without pressing the button first, turn on the "Allow on all sites" switch in the popup (optional)
+3. To use the right-click item on any site without pressing the button first, turn on the "Allow on all sites" switch in the popup (optional)
 
 The extension only reads the page — it never stores page content and never executes remote code. It issues no network requests at all and stores nothing. `pnpm check:submission` scans the shipped JS to confirm it contains no `fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`. See [`SECURITY.md`](./SECURITY.md).
 
@@ -87,8 +86,7 @@ entrypoints/
   inspector.content.ts  MAIN world / document_start. Establishes the hook + inspector core
   bridge.content.ts     ISOLATED world. Relays toggle commands + injects i18n
   background.ts         Keyboard shortcut and context menu → commands to tabs; keeps on/off in sync across frames
-  popup/                Target page status, start inspecting, open the coverage panel, all-sites switch, help
-  sidepanel/            Token coverage panel
+  popup/                Target page status, start inspecting, all-sites switch, help
 src/
   hook.ts            Piggybacks on __REACT_DEVTOOLS_GLOBAL_HOOK__ (never installs it)
   fiber.ts           Element info resolution (3-tier fallback: design-only / safe / dev)
@@ -100,9 +98,6 @@ src/
   tokenDict.ts       Token dictionary building and matching (pure functions)
   tokenLint.ts       4px grid rogue-value detection (pure functions)
   classify.ts        MUI / first-party / third-party classification (pure functions)
-  designScan.ts / coverage.ts / coverageView.ts  Whole-page aggregation and the coverage view model
-  designHighlight.ts Shows on the page which elements use a value from the coverage panel
-  panelState.ts / scanClient.ts  Side panel state, and the scan request sent to the page
   overlay.ts etc.    Shadow-DOM-isolated highlight / design badge (overlayDom / overlayFormat / overlayStyles)
   inspector.ts       Inspect mode state machine
   matches.ts         Default target origins (localhost / 127.0.0.1)

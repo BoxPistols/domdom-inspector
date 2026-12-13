@@ -17,7 +17,6 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 - **MUI theme auto-detection** — when the page uses MUI, the theme (palette / spacing / border radius / font sizes) is read from its `ThemeProvider` and merged into token matching automatically — nothing to paste or configure
 - **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens
 - Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
-- Token coverage panel — "Open coverage panel" in the popup aggregates the same measurement over the whole page in a side panel
 - Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
 - **Parent/child navigation** — `↑` moves to the parent element, `↓` back to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
 - **Works anywhere** — React apps (dev or production build) and non-React pages alike. When React is present, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
@@ -56,7 +55,7 @@ pnpm e2e        # popup スモーク (playwright、要 pnpm build)
 
 1. 検査したいサイトを開き、拡張アイコン →「このページを検査」を押す
 2. 許可の確認は出ず、そのまま検査が始まる。ショートカット(Alt+Shift+I)でも同じ。ボタンやショートカットを押したときにChromeがそのタブにだけ与える一時的な権限(`activeTab`)で動く
-3. 右クリックの「この要素を検査」とカバレッジのパネルを、ボタンを押さずにどのサイトでも使いたいときは、popupのスイッチ「すべてのサイトで使う」をオンにする(任意)
+3. 右クリックの「この要素を検査」を、ボタンを押さずにどのサイトでも使いたいときは、popupのスイッチ「すべてのサイトで使う」をオンにする(任意)
 
 ページを読むだけで、ページ内容の保存もリモートコード実行もしない。拡張はネットワーク要求を1つも発行せず、何も保存しない。出荷するJSに`fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`が無いことは`pnpm check:submission`が走査して確かめる。詳細は[`SECURITY.md`](./SECURITY.md)。
 
@@ -89,8 +88,7 @@ entrypoints/
   inspector.content.ts  MAIN world / document_start。フック確立 + インスペクタ本体
   bridge.content.ts     ISOLATED world。トグル指示の中継 + i18n 注入
   background.ts         ショートカットと右クリックメニュー → タブへ指示、全フレームのON/OFF同期
-  popup/                対象ページの表示・検査の開始・カバレッジのパネルを開く・全サイト許可・使い方
-  sidepanel/            トークンカバレッジのパネル
+  popup/                対象ページの表示・検査の開始・全サイト許可・使い方
 src/
   hook.ts            __REACT_DEVTOOLS_GLOBAL_HOOK__ への piggyback (自分からは設置しない)
   fiber.ts           要素情報の解決 (design-only / safe / dev の 3 段フォールバック)
@@ -102,9 +100,6 @@ src/
   tokenDict.ts       トークン辞書の組み立てと照合 (純関数)
   tokenLint.ts       4px グリッド野良値検出 (純関数)
   classify.ts        MUI / 自作 / サードパーティ分類 (純関数)
-  designScan.ts / coverage.ts / coverageView.ts  ページ全体の集計とカバレッジの表示モデル
-  designHighlight.ts カバレッジの値を使っている要素をページ上で示す
-  panelState.ts / scanClient.ts  side panelの状態と、ページへの計測依頼
   overlay.ts ほか    Shadow DOM 隔離のハイライト / デザインバッジ (overlayDom / overlayFormat / overlayStyles)
   inspector.ts       インスペクトモードの状態機械
   matches.ts         既定の対象オリジン (localhost / 127.0.0.1)

@@ -17,10 +17,8 @@ React/MUI コンポーネントのインスペクタ Chrome 拡張 (WXT + TypeSc
 inspect(designバッジ + tokenDict照合 + 野良値 + CSS変数名の優先表示(`cssVars.ts` Tier1)
 + Alt+Clickの描画元リスト(表示のみ。行を押してもエディタは開かない)
 + shadow DOM貫通(open rootは最内要素まで / closedはホストで止まる))/
-MUIテーマ自動取得(`muiTheme.ts`がFiberから発見 → `tokenDict.parseMuiTheme`が変換)/
-トークンカバレッジのside panel(`entrypoints/sidepanel/` + `src/coverageView.ts` /
-`src/panelState.ts` / `src/scanClient.ts`)。Reactの開発ビルドではバッジにファイル名と
-行番号を出す(表示のみ)。入口はショートカットAlt+Shift+I、popupの「このページを検査」、
+MUIテーマ自動取得(`muiTheme.ts`がFiberから発見 → `tokenDict.parseMuiTheme`が変換)。
+Reactの開発ビルドではバッジにファイル名と行番号を出す(表示のみ)。入口はショートカットAlt+Shift+I、popupの「このページを検査」、
 右クリックメニューの「この要素を検査」の3つ。
 **照合辞書の供給元はこれだけ** — トークン JSON 貼り付けは v1 の配線から外し
 ([#13](https://github.com/BoxPistols/domdom-inspector/issues/13))、
@@ -33,7 +31,7 @@ background が全フレームへ冪等な `inspect-on`/`inspect-off` を配る�
 ([#14](https://github.com/BoxPistols/domdom-inspector/issues/14))。
 
 拡張はネットワーク要求を1つも発行せず、何も保存しない。権限は`activeTab` / `scripting` /
-`contextMenus` / `sidePanel`と`optional_host_permissions: *://*/*`で、`storage`は持たない。
+`contextMenus`と`optional_host_permissions: *://*/*`で、`storage`は持たない。
 出荷JSに`fetch(` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`が無いことは
 `pnpm check:submission`が走査する。この事実に`SECURITY.md` / `PRIVACY.md` /
 `STORE_LISTING.md` / `PUBLISHING.md`の申告とREADME(ja/en)が依存しているので、送信や保存を
@@ -41,8 +39,7 @@ background が全フレームへ冪等な `inspect-on`/`inspect-off` を配る�
 文書に残っていないかを毎回走査する。
 
 popupの部品は、対象ページの表示(ホスト名と状態)、主ボタン「このページを検査」(未許可の
-サイトでも`activeTab`でそのタブだけ検査を始める)、「カバレッジのパネルを開く」、
-スイッチ「すべてのサイトで使う」、「使い方」。設定項目は無い。
+サイトでも`activeTab`でそのタブだけ検査を始める)、スイッチ「すべてのサイトで使う」、「使い方」。設定項目は無い。
 
 v0.5.0で実装を削除したもの(コードはgitの履歴にある):
 - エディタ連携(クリックと右クリックメニューからソースを開く機能、popupの「高度な設定」、
@@ -52,6 +49,11 @@ v0.5.0で実装を削除したもの(コードはgitの履歴にある):
   productionではReactがコンポーネント名をminifyするので読めず、devならReact DevToolsがあり、
   レンダー可視化はreact-scanの拡張がある。
 - BYOK AIデザイン監査。
+
+v0.6.0で削除したもの: トークンカバレッジ(ページ全体の一致率を出すサイドパネル)と、
+サイドパネルの権限。照合の辞書がMUIのテーマに限られ、どのページのDOMでも読めるという軸と
+合わなかった。CSS変数を辞書にする形での再検討は
+[#32](https://github.com/BoxPistols/domdom-inspector/issues/32)。
 
 再導入の検討はissue [#4](https://github.com/BoxPistols/domdom-inspector/issues/4) /
 [#5](https://github.com/BoxPistols/domdom-inspector/issues/5) /
@@ -68,8 +70,7 @@ bridge.content.ts (ISOLATED) ── browser.* 可。i18nを解決
   │ window.postMessage (同一 window 内のみ)
 inspector.content.ts (MAIN, document_start) ── ページ JS と同環境。browser.* 不可
   └ hook.ts / fiber.ts / inspector.ts / overlay.ts
-popup/ ── 検査の開始・パネルを開く・全サイト許可 (browser.* 可)
-sidepanel/ ── トークンカバレッジのパネル (browser.* 可)
+popup/ ── 検査の開始・全サイト許可 (browser.* 可)
 ```
 **鉄則: MAIN worldは`browser.*`を使えない。** i18nはbridgeが解決し、postMessageで
 共有`strings`オブジェクトをin-place更新する。

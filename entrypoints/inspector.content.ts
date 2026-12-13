@@ -3,18 +3,8 @@ import { Inspector } from '../src/inspector';
 import { findMuiTheme, findMuiThemeFromDom } from '../src/muiTheme';
 import { Overlay } from '../src/overlay';
 import { DEV_MATCHES } from '../src/matches';
-import { findElementsForValue } from '../src/designHighlight';
-import { scanDesign } from '../src/designScan';
 import { EMPTY_TOKEN_DICT, parseMuiTheme, type TokenDict } from '../src/tokenDict';
 import { BRIDGE_SOURCE, DEFAULT_SETTINGS, DEFAULT_STRINGS, PAGE_SOURCE } from '../src/types';
-
-/**
- * この document の世代を表す鍵。**ページ遷移で content script ごと作り直される**ので、
- * 遷移すれば必ず別の値になる。side panel は `tab.url` を読めないことがある (activeTab を
- * 受けないため) ので、ナビゲーション検出をこの値の変化で行う (`src/panelState.ts`)。
- * ページ内容は一切含まない (乱数だけ)。
- */
-const DOCUMENT_KEY = Math.random().toString(36).slice(2);
 
 /**
  * MAIN world / document_start: React 読み込み前に DevTools フックを確立し、
@@ -178,14 +168,6 @@ export default defineContentScript({
       'keydown',
       (event) => {
         if (event.key !== 'Escape') return;
-        // **ハイライトを先に消す。** モードより後に置くと、Esc 1 回でモードが切れて
-        // ハイライトだけがページに残る (自力で戻せない汚れ)
-        if (overlay.hasValueHighlight()) {
-          overlay.clearValueHighlight();
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          return;
-        }
         if (inspector.onEscape()) {
           event.preventDefault();
           event.stopImmediatePropagation();
@@ -258,66 +240,6 @@ export default defineContentScript({
           attemptThemeExtract();
         }
       }
-      // side panel からのページ上ハイライト (issue #10 §5-4)。
-      // **押すたびに DOM を引き直す** — 要素参照は誰も保持しない
-      if (data.type === 'design-highlight' && typeof data.label === 'string' && typeof data.value === 'string') {
-        const match = findElementsForValue(
-          document,
-          { label: data.label, value: data.value },
-          { skip: (el) => overlay.containsTarget(el) },
-        );
-        overlay.showValueHighlight(
-          match.elements,
-          {
-            label: data.label,
-            value: data.value,
-            total: match.total,
-            measured: typeof data.measured === 'number' ? data.measured : null,
-          },
-          () => {
-            // ページ側の「消す」を押されたら、パネルにも状態を返す必要は無い
-            // (パネルは押し直せば描き直る。片道で完結させる)
-          },
-        );
-      }
-      if (data.type === 'design-highlight-clear') {
-        overlay.clearValueHighlight();
-      }
-      // side panel からのページスキャン依頼 (bridge が往復中継する。issue #10)。
-      // 集計はスタイル値と件数のみで、テキスト・URL 等のページ内容は含めない。
-      //
-      // **ページが偽装できる経路である**ことを踏まえた上で受けている: MAIN world は
-      // ページと同一の信頼境界なので、ページ側 JS は同じ postMessage を投げられる。
-      // ただしこの依頼で起きるのは「そのページ自身の computed style を数えて、結果を
-      // 同じページへ返す」だけで、ページが元から持っている情報を超えるものは出ない。
-      // **辞書の注入 (`tokens`) を受けないのとは事情が違う** — あちらは注入された辞書で
-      // 「一致」を偽装でき、検証結果そのものが嘘になるので閉じてある (issue #16)。
-      if (data.type === 'design-scan' && typeof data.id === 'string') {
-        // 辞書の出所内訳。v1 の供給元はテーマ自動検出だけなので pasted は常に 0 だが、
-        // 率の意味 (「自動テーマの密なラダーで一致率が上がっている」) を読むために内訳の
-        // 形は保つ (貼り付けを戻すのは issue #13)
-        const themeInUse = currentTokens();
-        const scan = scanDesign(document, themeInUse, {
-          skip: (el) => overlay.containsTarget(el),
-          tokenSources: {
-            pasted: { colors: 0, sizes: 0 },
-            theme: { colors: themeInUse.colors.length, sizes: themeInUse.sizes.length },
-          },
-        });
-        window.postMessage(
-          {
-            source: PAGE_SOURCE,
-            type: 'design-scan-result',
-            id: data.id,
-            payload: scan,
-            // **この document の世代**。パネルは `tab.url` を読めないことがある (§6-2) ので、
-            // ナビゲーション検出をここから受け取る。content script はページ遷移で
-            // 作り直されるため、遷移すれば必ず別の値になる
-            documentKey: DOCUMENT_KEY,
-          },
-          '*',
-        );
-      }
     });
 
     // **リスナ登録が済んだことを bridge に知らせる。**
@@ -325,19 +247,6 @@ export default defineContentScript({
     // 2 回に分けて呼ぶため、bridge の初回 push は inspector がまだ存在しない時点で飛ぶ。
     // 同期の i18n push は確実に失われ、そのタブの overlay 文言が英語で固定されていた。
     // 押し込みではなく「受け手が用意できたら引き取る」形にして取りこぼしを消す。
-    // ハイライトはページ絶対座標で保持しているので、スクロール後は置き直すだけでよい
-    // (再走査しない = 大きなページでもスクロールが重くならない)
-    let repositionRaf = 0;
-    const reposition = () => {
-      if (repositionRaf) return;
-      repositionRaf = requestAnimationFrame(() => {
-        repositionRaf = 0;
-        overlay.repositionValueHighlight();
-      });
-    };
-    window.addEventListener('scroll', reposition, true);
-    window.addEventListener('resize', reposition, true);
-
     window.postMessage({ source: PAGE_SOURCE, type: 'ready' }, '*');
 
   },

@@ -32,12 +32,11 @@ test('popup が開き主要 UI が描画される', async () => {
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
 
   await expect(page.locator('#inspect')).toBeVisible();
-  await expect(page.locator('#openPanel')).toBeVisible();
   await expect(page.locator('#allSites')).toBeVisible();
 
   // 削除した機能のUIが戻っていないこと。UIだけ生えると、掲載文の単一目的や
   // 「何も保存しない・送信しない」の申告と食い違う
-  for (const id of ['#editor', '#pathMappings', '#devSection', '#aiSection', '#tokensJson']) {
+  for (const id of ['#editor', '#pathMappings', '#devSection', '#aiSection', '#tokensJson', '#openPanel']) {
     await expect(page.locator(id)).toHaveCount(0);
   }
 
@@ -54,15 +53,14 @@ test('検査できないページでは操作が disabled になり、理由が�
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(page.locator('#inspect')).toBeDisabled();
-  await expect(page.locator('#openPanel')).toBeDisabled();
   const status = page.locator('#status');
   await expect(status).toBeVisible();
   expect((await status.textContent())?.trim().length ?? 0).toBeGreaterThan(0);
   await page.close();
 });
 
-test('12px 未満の文字が無い (popup と side panel)', async () => {
-  for (const name of ['popup', 'sidepanel']) {
+test('12px 未満の文字が無い (popup)', async () => {
+  for (const name of ['popup']) {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/${name}.html`);
     const small = await page.evaluate(() => {
@@ -171,7 +169,6 @@ test('localhost では主ボタンが有効で、押すと実ページの検査�
   const popup = await openPopupFor({ id: await lastTabId(), url: `${origin}/` });
   await expect(popup.locator('#host')).toHaveText('localhost:9911');
   await expect(popup.locator('#inspect')).toBeEnabled();
-  await expect(popup.locator('#openPanel')).toBeEnabled();
   await expect(popup.locator('#status')).toHaveAttribute('data-mark', '●');
 
   await popup.locator('#inspect').click();
@@ -195,9 +192,8 @@ test('未許可のサイトでも主ボタンが押せ、このタブだけで�
   await expect(popup.locator('#host')).toHaveText('app.example.test');
   await expect(popup.locator('#inspect')).toBeEnabled();
   await expect(popup.locator('#status')).toHaveAttribute('data-mark', '○');
-  // 許可を求めず、そのタブにだけ注入して始める (activeTab)。注入後はパネルからも計測できる
+  // 許可を求めず、そのタブにだけ注入して始める (activeTab)
   await expect(popup.locator('#status')).toContainText(/No permission prompt|許可の確認はありません/);
-  await expect(popup.locator('#openPanel')).toBeEnabled();
 
   await popup.close();
   await page.close();

@@ -108,13 +108,6 @@
         white-space: nowrap;
       }
       kbd:empty { display: none; }
-      button.secondary {
-        background: var(--surface-2);
-        color: var(--text);
-        border-color: var(--border);
-        font-weight: 600;
-      }
-      button.secondary:hover { filter: none; background: var(--border); }
       button:disabled {
         background: var(--surface-2); color: var(--muted);
         border-color: var(--border); cursor: not-allowed; filter: none;
@@ -194,11 +187,6 @@
     <button id="inspect">
       <span data-i18n="popupInspect">Inspect this page</span>
       <kbd id="shortcut" class="mono"></kbd>
-    </button>
-    <!-- カバレッジはside panelに置く。popupは外側のクリックで閉じるため、
-         率とページを見比べる往復ができない (issue #10) -->
-    <button id="openPanel" class="secondary">
-      <span data-i18n="btnOpenPanel">Open coverage panel</span>
     </button>
 
     <hr class="rule" />
