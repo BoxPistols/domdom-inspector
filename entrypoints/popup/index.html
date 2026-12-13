@@ -228,7 +228,14 @@
         that miss are flagged with the nearest token. On pages without a theme you still get the
         declared CSS variable names and the rogue-value warnings for off-grid spacing.</p>
         <p><b>Works anywhere</b>: React apps (dev or production build) and non-React pages
-        alike. Component names appear when React is present; design measurement never needs it.</p>
+        alike. Component names appear on React development builds; design measurement never needs React.</p>
+        <p><b>What it can read</b>: colors, spacing, radius, font sizes, CSS variable names and
+        matches against the MUI theme work on production sites too. Component names and source
+        locations are read only on React development builds; production builds shorten the names,
+        and other libraries may then show as green.</p>
+        <p><b>What it cannot tell apart</b>: whether a value was written through the theme or typed
+        in directly, and whether it came from sx, styled or an inline style. They all end up as the
+        same value on screen.</p>
         <p><b>Note</b>: values are measured while the pointer is over the element, so
         <code>:hover</code> styles are included — on buttons and links you are seeing the
         hover-state values, which may differ from the resting state.</p>
@@ -254,7 +261,9 @@
         外れた値には最近傍トークン付きの野良値警告が出ます。テーマが無いページでも、宣言された
         CSS 変数名と、グリッド外の余白に対する野良値警告は表示されます。</p>
         <p><b>どこでも動作</b>: React アプリ (開発・本番ビルドとも) でも、React を使わないページ
-        でも動きます。React があればコンポーネント名も表示されます (デザイン計測自体は React 不要)。</p>
+        でも動きます。Reactの開発ビルドならコンポーネント名も表示されます(デザイン計測自体はReact不要)。</p>
+        <p><b>読めるもの</b>: 色・余白・角丸・文字サイズ、CSS変数名、MUIのテーマとの一致は、本番のサイトでも読めます。コンポーネント名とファイルの位置は、Reactの開発ビルドのときだけ読めます。本番では名前が短く潰れ、MUI以外のライブラリも緑で出ることがあります。</p>
+        <p><b>見分けられないもの</b>: 値をテーマ経由で書いたか同じ値を直接書いたか、sx・styled・インラインstyleのどれで書いたかは見分けられません。どれも画面に出る値が同じになるためです。</p>
         <p><b>注意</b>: 計測はカーソルを載せた状態で行うため <code>:hover</code> の宣言が
         効いた値になります。ボタンやリンクではホバー時の値であり、静止時と異なることがあります。</p>
       </div>

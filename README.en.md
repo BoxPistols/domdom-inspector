@@ -17,8 +17,28 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 - Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
 - Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
 - **Parent/child navigation** — `↑` moves to the parent element, `↓` back to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
-- **Works anywhere** — React apps (dev or production build) and non-React pages alike. When React is present, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
+- Works anywhere — React apps (dev or production build) and non-React pages alike. On React development builds, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
 - **Bilingual** — English / Japanese UI, switches with the browser locale
+
+## What it can read, and what it cannot tell apart
+
+| | React development build | Production site |
+|---|---|---|
+| Colors, spacing, radius, font sizes | Yes | Yes |
+| Declared CSS variable names | Yes | Yes |
+| Matches against the MUI theme (token names) | Yes | Yes |
+| MUI / your code / other classification | Decided from the source path | Guessed from `Mui…` class names; other libraries may show as green (your code) |
+| Component names in the Alt+Click list | Yes | Shortened names |
+| Source file name and line number | Yes | No |
+
+On pages without React, the colors, spacing, radius, font sizes and CSS variable names above are still read.
+
+It cannot tell apart:
+
+- whether a value was written through the theme or typed in directly — both end up as the same value on screen
+- whether a value came from sx, styled or an inline style — emotion turns sx and styled into the same kind of class (`css-…`)
+
+> Removed in v0.6.0 — the token coverage side panel. Its dictionary was limited to the MUI theme. Reconsidering it with CSS variables as the dictionary is tracked in issue [#32](https://github.com/BoxPistols/domdom-inspector/issues/32).
 
 > Removed in v0.5.0 — the editor integration (click to open an element's source in your editor, and its settings UI), the component tree, render profiling, Page Vitals, the Markdown report and the BYOK AI audit were deleted. The code remains in the git history. Whether to bring any of them back is tracked in issues [#4](https://github.com/BoxPistols/domdom-inspector/issues/4) / [#5](https://github.com/BoxPistols/domdom-inspector/issues/5) / [#11](https://github.com/BoxPistols/domdom-inspector/issues/11). Adding a mode follows the "4-point wiring" described in `CLAUDE.md`.
 
