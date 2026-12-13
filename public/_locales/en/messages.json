@@ -305,5 +305,9 @@
   },
   "labelAllSites": {
     "message": "Allow on all sites"
+  },
+  "helpLocale": {
+    "message": "en",
+    "description": "Language of the help text in the popup. Must be the folder name of this locale."
   }
 }

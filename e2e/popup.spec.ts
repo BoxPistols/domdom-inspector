@@ -201,3 +201,16 @@ test('未許可のサイトでは主ボタンが押せ、許可の確認が入�
   await popup.close();
   await page.close();
 });
+
+test('使い方の本文は、ボタンの文言と同じ言語で出る', async () => {
+  // ブラウザの表示言語 (getUILanguage) と、Chromeが選んだ文言の言語は食い違うことがある。
+  // 使い方だけ別の言語で出ないことを、見えている文字から確かめる
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  const label = (await popup.locator('#inspect').textContent()) ?? '';
+  const visible = popup.locator('[data-help]:not([hidden])');
+  await expect(visible).toHaveCount(1);
+  const shown = await visible.getAttribute('data-help');
+  expect(shown).toBe(/[ぁ-んァ-ン一-龯]/.test(label) ? 'ja' : 'en');
+  await popup.close();
+});

@@ -33,7 +33,9 @@ function applyI18n() {
     const text = msg(el.dataset.i18n as MsgKey);
     if (text) el.textContent = text;
   }
-  const ja = browser.i18n.getUILanguage().toLowerCase().startsWith('ja');
+  // 使い方の言語は、Chromeが実際に選んだ文言の言語に合わせる。getUILanguage() は
+  // ブラウザの表示言語で、文言の選択と食い違うことがある (文言は日本語・使い方は英語になった)
+  const ja = msg('helpLocale') === 'ja';
   for (const el of document.querySelectorAll<HTMLElement>('[data-help]')) {
     el.hidden = el.dataset.help !== (ja ? 'ja' : 'en');
   }
