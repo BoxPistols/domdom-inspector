@@ -19,8 +19,28 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 - Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
 - Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
 - **Parent/child navigation** — `↑` moves to the parent element, `↓` back to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
-- **Works anywhere** — React apps (dev or production build) and non-React pages alike. When React is present, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
+- Works anywhere — React apps (dev or production build) and non-React pages alike. On React development builds, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
 - **Bilingual** — English / Japanese UI, switches with the browser locale
+
+## 読めるもの・見分けられないもの
+
+| | Reactの開発ビルド | 本番のサイト |
+|---|---|---|
+| 色・余白・角丸・文字サイズ | 読める | 読める |
+| 宣言されたCSS変数名 | 読める | 読める |
+| MUIのテーマとの一致(トークン名) | 読める | 読める |
+| MUI / 自作 / その他の分類 | ソースのパスで判定する | `Mui…`のクラス名で推定する。MUI以外のライブラリも緑(自作)で出ることがある |
+| Alt+Clickのコンポーネント名 | 読める | 短く潰れた名前になる |
+| ファイル名と行番号 | 読める | 読めない |
+
+Reactを使わないページでも、上の表の色・余白・角丸・文字サイズとCSS変数名は読めます。
+
+見分けられないもの:
+
+- 値をテーマ経由で書いたか、同じ値を直接書いたか。どちらも画面に出る値が同じになる
+- sx・styled・インラインstyleのどれで書いたか。sxとstyledはemotionが同じ形のクラス(`css-…`)にする
+
+> v0.6.0で削除した機能 / Removed in v0.6.0 — トークンカバレッジのサイドパネル。照合の辞書がMUIのテーマに限られていたため。CSS変数を辞書にする形での再検討はissue [#32](https://github.com/BoxPistols/domdom-inspector/issues/32)。
 
 > v0.5.0で削除した機能 / Removed in v0.5.0 — エディタ連携(クリックでソースをエディタで開く機能と、その設定UI)、コンポーネントツリー、レンダープロファイリング、Page Vitals、Markdownレポート、BYOK AI監査の実装を削除した。コードはgitの履歴にある。再導入の検討はissue [#4](https://github.com/BoxPistols/domdom-inspector/issues/4) / [#5](https://github.com/BoxPistols/domdom-inspector/issues/5) / [#11](https://github.com/BoxPistols/domdom-inspector/issues/11)に残してある。モードを足すときの手順は`CLAUDE.md`の「4点配線」。
 
