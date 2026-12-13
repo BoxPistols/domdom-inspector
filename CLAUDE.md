@@ -41,7 +41,7 @@ background が全フレームへ冪等な `inspect-on`/`inspect-off` を配る�
 文書に残っていないかを毎回走査する。
 
 popupの部品は、対象ページの表示(ホスト名と状態)、主ボタン「このページを検査」(未許可の
-サイトではChromeの許可確認から検査の開始までを行う)、「カバレッジのパネルを開く」、
+サイトでも`activeTab`でそのタブだけ検査を始める)、「カバレッジのパネルを開く」、
 スイッチ「すべてのサイトで使う」、「使い方」。設定項目は無い。
 
 v0.5.0で実装を削除したもの(コードはgitの履歴にある):
@@ -85,8 +85,10 @@ sidepanel/ ── トークンカバレッジのパネル (browser.* 可)
    **production は `_debug*` 剥離** → `devMode=false` でセーフモード縮退。
 5. **dev/productionの二面性**: dev=全機能 / production=自作名とソース位置の表示は不可、
    computed-styleデザイン検査(M2)+野良値(M3)のみ。両方壊さない。
-6. **任意オリジン**: popupの「このページを検査」でpermissions.request + registerContentScripts(永続) +
-   executeScript(即時)。executeScript の files は先頭スラッシュ必須。
+6. **任意オリジン**: popupの「このページを検査」とショートカットは`activeTab`でexecuteScript(即時、
+   そのタブだけ)。許可ダイアログは出さない(出すとpopupが閉じて以降の処理が止まり、許可だけ
+   残って何も始まらなかった)。永続の登録は「すべてのサイトで使う」のときだけで、backgroundが
+   permissions.onAddedでも作り直す。executeScriptのfilesは先頭スラッシュ必須。
 
 ## 規約
 

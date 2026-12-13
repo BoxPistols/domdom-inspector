@@ -84,19 +84,32 @@ async function relayToTab(tabId: number, frameId: number, type: string): Promise
     // 未注入の可能性 → 下で注入してから再送
   }
   try {
-    await browser.scripting.executeScript({
-      target: { tabId, allFrames: true },
-      files: ['/content-scripts/bridge.js'],
-    });
-    await browser.scripting.executeScript({
-      target: { tabId, allFrames: true },
-      files: ['/content-scripts/inspector.js'],
-      world: 'MAIN',
-    });
+    await injectInto(tabId);
     await browser.tabs.sendMessage(tabId, { type }, { frameId });
   } catch {
     // 権限が無い等でここまで失敗したら諦める
     // (メニュー自体は許可済み範囲にしか出していないので、通常ここには来ない)
+  }
+}
+
+/**
+ * タブへ content script を注入する。ショートカットや右クリックから来たときは、Chromeが
+ * そのタブにだけ一時的な権限 (activeTab) を与えるので、許可していないサイトでも入れられる。
+ * activeTabは別オリジンのiframeに及ばないので、全フレームで失敗したらトップだけで入れ直す
+ */
+async function injectInto(tabId: number): Promise<void> {
+  const run = async (target: Parameters<typeof browser.scripting.executeScript>[0]['target']) => {
+    await browser.scripting.executeScript({ target, files: ['/content-scripts/bridge.js'] });
+    await browser.scripting.executeScript({
+      target,
+      files: ['/content-scripts/inspector.js'],
+      world: 'MAIN',
+    });
+  };
+  try {
+    await run({ tabId, allFrames: true });
+  } catch {
+    await run({ tabId, frameIds: [0] });
   }
 }
 
@@ -213,7 +226,12 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(() => void createContextMenus());
   void createContextMenus();
   // 許可の増減でメニューを出す範囲が変わる (許可した瞬間からそのサイトで使えるように)
-  browser.permissions.onAdded.addListener(() => void createContextMenus());
+  // 許可が増えたら登録も作り直す。popupで許可ダイアログが出るとpopupが閉じることがあり、
+  // そのときpopup側の登録処理は走らない
+  browser.permissions.onAdded.addListener(() => {
+    void createContextMenus();
+    void restoreRegistrations();
+  });
   browser.permissions.onRemoved.addListener(() => void createContextMenus());
 
   browser.contextMenus.onClicked.addListener((info, tab) => {
@@ -244,15 +262,10 @@ export default defineBackground(() => {
     // 独立に反転するため、後から挿入された iframe (まだ OFF) が居ると 1 回の押下で
     // 「親 OFF / 子 ON」の逆位相を作る。結果の状態は上の broadcastInspectState が
     // 全フレームへ配るので、決めるのは 1 フレームだけでよい。
-    try {
-      await browser.tabs.sendMessage(tabId, { type: command }, { frameId: 0 });
-    } catch {
-      // トップフレームに content script が入っていない (iframe 側だけ対象オリジン等)。
-      // その場合に限り全フレームへ送る = 従来動作。1 フレームしか居なければ反転は起きない
-      browser.tabs.sendMessage(tabId, { type: command }).catch(() => {
-        // 対象外オリジン (content script 未注入) は無視
-      });
-    }
+    // 入っていなければ注入してから送る。ショートカットはactiveTabを与えるので、
+    // 許可していないサイトや、許可より前から開いていたタブでも始められる。
+    // 以前は送信に失敗すると何もせず、押しても反応しなかった
+    await relayToTab(tabId, 0, command);
   });
 
 });

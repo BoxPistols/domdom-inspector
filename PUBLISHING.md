@@ -195,16 +195,16 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
     申告に含めない。再導入するなら、この単一目的も同時に広げ直すこと
     (2026-08-01施行の新ポリシー: 収集データは開示済み単一目的に厳密に必要な範囲のみ)
 - **権限の正当化 (Permission justification)** — SECURITY.md の権限表を転記:
-  - `activeTab`: ポップアップから現タブ origin の取得
-  - `scripting`: ユーザーが有効化したオリジンへのインスペクタ動的注入
+  - `activeTab`: 「このページを検査」かショートカットを押したタブだけを検査する
+  - `scripting`: そのタブ(と「すべてのサイトで使う」をオンにした時)へのインスペクタ注入
   - `contextMenus`: 右クリックに「この要素を検査」を追加
     (ページへのアクセス権限は増えない。メニューは実際に動作する範囲にのみ表示)
   - `sidePanel`: カバレッジ計測の結果を対象ページと並べて表示するため
     (ページへのアクセス権限は増えない。パネルは popup の「カバレッジのパネルを開く」
     からのみ開く。結果はメモリ内のみ — 保存も送信もしない)
-  - `optional_host_permissions` (`*://*/*`): デプロイ済みサイト検査用。既定未付与で、
-    そのサイトで初めて「このページを検査」を押した時、または「すべてのサイトで使う」を
-    オンにした時のみ要求(localhostは静的コンテンツスクリプトで対応)
+  - `optional_host_permissions` (`*://*/*`): 再読み込み後も自動で動かすため。既定未付与で、
+    「すべてのサイトで使う」をオンにした時のみ要求。個々のサイトは`activeTab`で検査する
+    (localhostは静的コンテンツスクリプトで対応)
 - **リモートコード**: 「使用しない」を選択(動的コード取得なし。拡張はネットワーク要求を
   発行しないので、コードを取得して実行する経路が無い)
 - **データ利用 (Data usage)** — 全カテゴリを「収集しない」で申告する。
@@ -237,10 +237,9 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
 ```
 How to test:
 1. Install and open any public website.
-2. Click the extension icon, then press "Inspect this page" and accept Chrome's
-   permission prompt. (Host access is opt-in by design; without this step the
-   extension intentionally does nothing on that site.)
-3. Inspecting starts automatically after step 2 — just hover any element and a
+2. Click the extension icon, then press "Inspect this page" (or press Alt+Shift+I).
+   No permission prompt appears: the extension uses activeTab for that one tab.
+3. Inspecting starts right away — just hover any element and a
    badge shows its measured design values. (Press Esc to exit; press "Inspect
    this page" or Alt+Shift+I to start again.)
 4. Or right-click any element and choose "Inspect this element" — same result

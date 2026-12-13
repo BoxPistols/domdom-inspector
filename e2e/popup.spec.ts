@@ -182,7 +182,7 @@ test('localhost では主ボタンが有効で、押すと実ページの検査�
   await page.close();
 });
 
-test('未許可のサイトでは主ボタンが押せ、許可の確認が入ることを先に伝える', async () => {
+test('未許可のサイトでも主ボタンが押せ、このタブだけで動くことを先に伝える', async () => {
   const origin = 'https://app.example.test';
   const page = await context.newPage();
   await page.route(`${origin}/**`, (route) =>
@@ -195,8 +195,9 @@ test('未許可のサイトでは主ボタンが押せ、許可の確認が入�
   await expect(popup.locator('#host')).toHaveText('app.example.test');
   await expect(popup.locator('#inspect')).toBeEnabled();
   await expect(popup.locator('#status')).toHaveAttribute('data-mark', '○');
-  // 計測できないページでパネルだけ開かせない
-  await expect(popup.locator('#openPanel')).toBeDisabled();
+  // 許可を求めず、そのタブにだけ注入して始める (activeTab)。注入後はパネルからも計測できる
+  await expect(popup.locator('#status')).toContainText(/reload|再読み込み/);
+  await expect(popup.locator('#openPanel')).toBeEnabled();
 
   await popup.close();
   await page.close();
