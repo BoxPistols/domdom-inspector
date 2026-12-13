@@ -28,8 +28,9 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 ```sh
 pnpm install
 pnpm dev        # Development (launches Chrome with auto-reload)
-pnpm build      # Output goes to .output/chrome-mv3
-pnpm build:sync # build + copy real files to a sync folder (OneDrive etc.) for multi-PC sharing
+pnpm build      # Output goes to .output/chrome-mv3, then is copied to the sync folder (OneDrive etc.)
+pnpm build:only # Build only, without copying to the sync folder
+pnpm sync       # Copy the existing output to the sync folder only
 pnpm bump:patch # Bump version by +0.0.1 (minor/major also available). Auto-reflected in manifest/zip
 pnpm test       # Unit tests (vitest)
 pnpm e2e        # Popup smoke tests (playwright, requires pnpm build)
@@ -39,8 +40,10 @@ Manual loading: after `pnpm build`, open `chrome://extensions` → enable Develo
 
 ### Multi-PC dev sync (OneDrive etc.)
 
-`pnpm build:sync` copies the build output to a sync folder **as real files**, so multiple PCs can share the same unpacked extension (real copies are used because symlinks break under OneDrive sync).
+`pnpm build` also copies the build output to a sync folder **as real files**, so multiple PCs can share the same unpacked extension (real copies are used because symlinks break under OneDrive sync).
 
+- Files are not rewritten when the content is unchanged, so OneDrive does not upload the same files on every build
+- Where no target folder can be found (CI, someone else's clone), the build prints a warning and still succeeds
 - Target folder resolution order: `EXT_SYNC_DIR` environment variable → `EXT_SYNC_DIR` in `.env.local` → macOS auto-detection (used when `~/Library/CloudStorage/OneDrive-*/Extensions` resolves uniquely)
 - On another PC / OS, write `EXT_SYNC_DIR=/path/to/OneDrive/Extensions` in `.env.local` (`.env.local` is not tracked by git)
 - After syncing, on each PC open `chrome://extensions` → "Load unpacked" → `<sync folder>/domdom-inspector`. After updates, click the extension's reload button (⟳)
