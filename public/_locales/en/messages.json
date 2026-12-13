@@ -12,7 +12,7 @@
     "message": "Inspect this element"
   },
   "hintAllSites": {
-    "message": "Starts the inspector on every page by itself, so you don't press again after a reload. Chrome warns that the extension can read all sites; it only reads the page you inspect, and sends and stores nothing."
+    "message": "Loads the inspector on every page, so the right-click item and the coverage panel work without pressing the button first. Chrome warns that the extension can read all sites; it only reads the page you inspect, and sends and stores nothing."
   },
   "permDenied": {
     "message": "Permission was not granted."
@@ -308,6 +308,6 @@
     "description": "Language of the help text in the popup. Must be the folder name of this locale."
   },
   "popupThisTabOnly": {
-    "message": "You can inspect this tab. After a reload, press the button or the shortcut again."
+    "message": "You can inspect this tab. No permission prompt is needed."
   }
 }

@@ -196,7 +196,7 @@ test('未許可のサイトでも主ボタンが押せ、このタブだけで�
   await expect(popup.locator('#inspect')).toBeEnabled();
   await expect(popup.locator('#status')).toHaveAttribute('data-mark', '○');
   // 許可を求めず、そのタブにだけ注入して始める (activeTab)。注入後はパネルからも計測できる
-  await expect(popup.locator('#status')).toContainText(/reload|再読み込み/);
+  await expect(popup.locator('#status')).toContainText(/No permission prompt|許可の確認はありません/);
   await expect(popup.locator('#openPanel')).toBeEnabled();
 
   await popup.close();

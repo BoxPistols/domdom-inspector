@@ -76,20 +76,22 @@ async function rebuildContextMenus(): Promise<void> {
  * 入っていない」ケース (registerContentScripts は以後のロードにしか効かない)。
  * その場合だけ注入して 1 度だけ再送する — ここで諦めると無反応になる。
  */
-async function relayToTab(tabId: number, frameId: number, type: string): Promise<void> {
+async function relayToTab(tabId: number, frameId: number, type: string): Promise<boolean> {
   try {
     await browser.tabs.sendMessage(tabId, { type }, { frameId });
-    return;
+    return true;
   } catch {
     // 未注入の可能性 → 下で注入してから再送
   }
   try {
     await injectInto(tabId);
     await browser.tabs.sendMessage(tabId, { type }, { frameId });
+    return true;
   } catch {
-    // 権限が無い等でここまで失敗したら諦める
+    // 権限が無い等でここまで失敗したら諦める (呼び出し側が次の手を決める)
     // (メニュー自体は許可済み範囲にしか出していないので、通常ここには来ない)
   }
+  return false;
 }
 
 /**
@@ -265,7 +267,12 @@ export default defineBackground(() => {
     // 入っていなければ注入してから送る。ショートカットはactiveTabを与えるので、
     // 許可していないサイトや、許可より前から開いていたタブでも始められる。
     // 以前は送信に失敗すると何もせず、押しても反応しなかった
-    await relayToTab(tabId, 0, command);
+    if (await relayToTab(tabId, 0, command)) return;
+    // トップフレームに入っておらず注入もできない (file:// のページにlocalhostのiframeが
+    // ある等)。その場合に限り全フレームへ送る。1フレームしか居なければ反転は起きない
+    browser.tabs.sendMessage(tabId, { type: command }).catch(() => {
+      // 対象外オリジン (content script 未注入) は無視
+    });
   });
 
 });

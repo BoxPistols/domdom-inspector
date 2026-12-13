@@ -85,7 +85,8 @@ PRIVACY
 - The extension makes no network requests at all, and it stores nothing. It has no
   backend and no settings.
 - Localhost works out of the box. Any other site is inspected only when you
-  press "Inspect this page" or the shortcut on that tab. Even then the extension
+  press "Inspect this page" or the shortcut on that tab, or use the right-click
+  item after turning on "Allow on all sites". Even then the extension
   only reads the page — it never stores page content or runs remote code.
 ```
 
@@ -101,7 +102,8 @@ PRIVACY
   access to pages (the permission carries no user-facing warning), and the panel is opened
   only from the popup.
 - `optional_host_permissions` (`*://*/*`): not granted by default; requested only when
-  you turn on "Allow on all sites", so the inspector starts by itself after a reload.
+  you turn on "Allow on all sites", which loads the inspector on every page so the
+  right-click item and the coverage panel work without pressing the button first.
   localhost is covered by a static content script.
 - No remote code and no network requests. The shipped JS contains no `fetch`,
   `XMLHttpRequest`, `WebSocket` or `sendBeacon` call. Nothing is stored, so the `storage`
@@ -188,7 +190,8 @@ DomDom Inspector は、web ページの UI 実装を検査するツールです�
 - テレメトリ・独自サーバー・トラッキングなし。
 - ネットワーク要求を1つも発行せず、何も保存しません。バックエンドも設定項目もありません。
 - localhostはそのまま動作。その他のサイトは、そのタブで「このページを検査」か
-  ショートカットを押した時のみ検査対象になります。その場合もページを読むだけで、
+  ショートカットを押した時、または「すべてのサイトで使う」をオンにして右クリックの
+  「この要素を検査」を選んだ時のみ検査対象になります。その場合もページを読むだけで、
   ページ内容の保存・リモートコード実行は行いません。
 ```
 

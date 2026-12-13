@@ -133,6 +133,9 @@ panelBtn.addEventListener('click', () => {
     return;
   }
   void browser.sidePanel.open({ tabId: siteTabId }).catch(fail);
+  // 未注入のタブでは、パネルから計測できるよう注入だけしておく (検査モードは始めない)。
+  // sidePanel.open より後に呼ぶ: 先にawaitするとユーザー操作が失効して開けない
+  if (action === 'inject') void inject(siteTabId, true).catch(() => {});
 });
 
 /** 対象タブを調べ、主ボタンの動作と状態の文言を決める */
