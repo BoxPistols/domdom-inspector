@@ -35,10 +35,6 @@ export default tseslint.config(
       'src/fiber.ts',
       'src/hook.ts',
       'src/muiTheme.ts',
-      // 温存実装は src/render-bundle/ (issue #17 で本体 bundle から分離)
-      'src/render-bundle/tree.ts',
-      'src/render-bundle/renderTracker.ts',
-      'src/render-bundle/renderCause.ts',
     ],
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },

@@ -89,7 +89,7 @@ test('計測できないページでも、押した結果を必ず言う (無反
   const text = (await banner.textContent()) ?? '';
   expect(text.trim().length, 'バナーは空文字にしない').toBeGreaterThan(0);
   // 「計測できません」で終わらせず、次に何をすればよいかまで言う
-  expect(text).toMatch(/enable|reload|有効化|再読み込み|再読込/i);
+  expect(text).toMatch(/Inspect this page|このページを検査/);
 
   await page.close();
 });
@@ -102,7 +102,7 @@ test('バナーの文言は理由を断定しない (§6-2 — パネルは URL 
   // どちらか一方だと断定する文言を出してはいけない。両方の可能性に触れているか見る
   const message = await page.evaluate(readMessage, 'panelTargetUnreadable');
   expect(message.length, '文言が空だと i18n の同期漏れ').toBeGreaterThan(0);
-  expect(message).toMatch(/enable|有効化/i);
+  expect(message).toMatch(/Inspect this page|このページを検査/);
   expect(message, '検査できないページがある可能性にも触れる').toMatch(
     /cannot be inspected|settings|検査できない|設定ページ/i,
   );

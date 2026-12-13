@@ -158,19 +158,23 @@
 
       /* ⑥ 直すと効く値 */
       .offenders { margin: 0; padding: 0; list-style: none; font-size: 12px; }
+      /* 値と件数を左に、操作を右に置く。最近傍トークンは値の下に1行で出し、語の途中で折らない */
       .offenders li {
-        display: flex; gap: 8px; align-items: baseline; justify-content: space-between;
-        padding: 5px 0; border-top: 1px solid var(--border);
+        display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 2px;
+        align-items: center;
+        padding: 8px 0; border-top: 1px solid var(--border);
       }
-      .offenders .what { overflow-wrap: anywhere; }
+      .offenders li.empty { display: block; }
+      .offenders .what { overflow-wrap: break-word; min-width: 0; }
+      .offenders .showBtn { grid-column: 2; grid-row: 1 / span 2; }
       .offenders .what code {
         background: var(--surface-2); padding: 0 4px; border-radius: 3px;
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
-      .offenders .count { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .offenders .count { grid-column: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
       /* 「ページ上で示す」= 率の隣に置く検算の手段。副次操作なので軽い見た目にする */
       .offenders .showBtn {
-        width: auto; flex: none; margin: 0; padding: 2px 8px;
+        width: auto; margin: 0; min-height: 32px; padding: 4px 12px;
         font-size: 12px; border-radius: 999px;
         background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
       }

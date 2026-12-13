@@ -154,7 +154,11 @@ function bannerFor(
   // 状態としては `src/panelState.ts` に残してある (テストも含めて #13 用の土台)
   // **理由を断定しない** (§6-2): パネルは activeTab を受けないので、
   // 「http(s) だが未許可」と「そもそも検査できないページ」を区別できない
-  if (availability === 'unknown' && target.tabId !== null) return msg('panelTargetUnreadable');
+  // 計測できた後は出さない。URL が読めないのは localhost でも常に起きるので、
+  // 成功した結果の上に「読めません」と出すと、起きていないことを言うことになる
+  if (availability === 'unknown' && target.tabId !== null && freshness === 'none') {
+    return msg('panelTargetUnreadable');
+  }
   return null;
 }
 

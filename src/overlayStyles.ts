@@ -1,10 +1,6 @@
 /**
  * overlay の closed Shadow DOM に注入する CSS。
- * ダーク基調 + **v1 で到達する**サーフェス (box/badge/toast/panel/inspect-pill) のスタイル。
- *
- * 温存サーフェス (render-canvas/stats/rctl/tree) の CSS は
- * `render-bundle/overlayDebugStyles.ts` にある — v1 の出荷 bundle に載せないため (issue #17)。
- * 再配線時は OverlayDebugSurfaces が自分で注入するので、ここへ戻す必要はない。
+ * ダーク基調。サーフェスは box / badge / toast / panel / inspect-pill / 値ハイライト。
  */
 export const OVERLAY_CSS = `
       :host { all: initial; }
