@@ -1,6 +1,6 @@
 /**
  * overlay の closed Shadow DOM に注入する CSS。
- * ダーク基調。サーフェスは box / badge / toast / panel / inspect-pill / 値ハイライト。
+ * ダーク基調。サーフェスは box / badge / toast / panel / inspect-pill。
  */
 export const OVERLAY_CSS = `
       :host { all: initial; }

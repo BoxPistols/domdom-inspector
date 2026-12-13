@@ -99,7 +99,7 @@ popup/ ── 検査の開始・全サイト許可 (browser.* 可)
 
 ## テスト戦略(①機械 / ③目視 の分離)
 
-- **①機械(自動)**: 純ロジックはvitest+happy-dom。mockの手本はfiber/muiTheme/scanClient.test.ts。
+- **①機械(自動)**: 純ロジックはvitest+happy-dom。mockの手本はfiber/muiTheme.test.ts。
   DOM 依存は `// @vitest-environment happy-dom`。数値は既知正解値で校正。
 - **③目視(人間)**: 見た目/60fps/操作感/双方向連動/実権限フロー。勝手に PASS にしない。
 - **②実測 probe (人間の目の代わり)**: GUI をまたぐ機能は「目で見て確認」を繰り返すと必ず抜ける。
