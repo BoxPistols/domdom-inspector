@@ -160,13 +160,13 @@
     "message": "This page navigated after the measurement. These numbers describe the previous page."
   },
   "panelTargetUnreadable": {
-    "message": "This panel cannot read this page. If it is a normal web page, enable it from the toolbar popup; some pages (browser settings, the Web Store) cannot be inspected at all."
+    "message": "This panel can't see which page is open, so it can't tell whether the page can be measured. Press \"Measure this page\". If the inspector isn't running there, press \"Inspect this page\" in the toolbar popup first. Browser settings pages and the Web Store can't be inspected at all."
   },
   "panelFailTimeout": {
     "message": "The page took too long to measure and the request was given up. Large pages can hit this; try again, or measure a smaller view."
   },
   "panelFailUnreachable": {
-    "message": "The inspector is not running on this page. Enable this site from the toolbar popup, then reload the page."
+    "message": "The inspector isn't running on this page. Press \"Inspect this page\" in the toolbar popup, then measure again."
   },
   "panelFailEmpty": {
     "message": "The page replied but sent no measurement. Reload the page and try again."
