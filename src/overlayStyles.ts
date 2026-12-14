@@ -135,6 +135,10 @@ export const OVERLAY_CSS = `
         border: 1px solid rgba(255,255,255,0.28); border-radius: 6px;
         background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; font-weight: 600;
       }
+      .badge .nav button .nav-icon {
+        width: 18px; height: 18px; margin-right: 6px; flex: none;
+        fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+      }
       .badge .nav button:hover { background: rgba(255,255,255,0.18); }
       .badge .nav button:disabled { cursor: default; opacity: 0.4; background: transparent; }
       /* a11y: キーボード操作時のフォーカスリング (全ボタン共通) */
