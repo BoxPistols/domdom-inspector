@@ -6,6 +6,8 @@ import {
   matchSize,
   mergeTokenDicts,
   parseColor,
+  parseMuiSpacingVar,
+  remToPx,
   parseMuiTheme,
   parseSizePx,
   parseTokens,
@@ -399,5 +401,41 @@ describe('parseMuiTheme の照合精度 (レビュー指摘の回帰防止)', ()
     const dict = parseMuiTheme(theme);
     // htmlFontSize=10 なので 1.6rem = 16px
     expect(dict.sizes.find((s) => s.name === 'typography.body1.fontSize')?.px).toBe(16);
+  });
+});
+
+describe('MUIのCSS変数モードのspacing', () => {
+  it('var と calc の形を px にする', () => {
+    expect(parseMuiSpacingVar('var(--mui-spacing, 8px)')).toBe(8);
+    expect(parseMuiSpacingVar('calc(0.75 * var(--mui-spacing, 8px))')).toBe(6);
+    expect(parseMuiSpacingVar('calc(3 * var(--mui-spacing, 8px))')).toBe(24);
+  });
+  it('既定値が無ければページで宣言された値を基準にする', () => {
+    const resolve = (name: string) => (name === '--mui-spacing' ? ' 4px' : '');
+    expect(parseMuiSpacingVar('calc(3 * var(--mui-spacing))', resolve)).toBe(12);
+    expect(parseMuiSpacingVar('var(--mui-spacing)', resolve)).toBe(4);
+    // 宣言された値は既定値より優先する (ページが --mui-spacing を上書きした場合)
+    expect(parseMuiSpacingVar('calc(2 * var(--mui-spacing, 8px))', resolve)).toBe(8);
+  });
+  it('読めない形は null', () => {
+    expect(parseMuiSpacingVar('calc(3 * var(--mui-spacing))')).toBeNull();
+    expect(parseMuiSpacingVar('calc(1px + var(--x, 8px))')).toBeNull();
+    expect(parseMuiSpacingVar('var(--x, 8px))')).toBeNull();
+    expect(parseMuiSpacingVar(8)).toBeNull();
+  });
+  it('cssVariables: true のテーマでも spacing(k) のトークンができる', () => {
+    const dict = parseMuiTheme({
+      spacing: (n: number) => (n === 1 ? 'var(--mui-spacing, 8px)' : `calc(${n} * var(--mui-spacing, 8px))`),
+    });
+    expect(dict.sizes).toContainEqual({ name: 'spacing(3)', px: 24, category: 'space' });
+    expect(dict.sizes).toContainEqual({ name: 'spacing(0.75)', px: 6, category: 'space' });
+  });
+});
+
+describe('remToPx', () => {
+  it('ルートの文字サイズで換算する', () => {
+    expect(remToPx(' 0.5rem', '10px')).toBe('5px');
+    expect(remToPx('8px', '10px')).toBe('8px');
+    expect(remToPx('0.5rem', '')).toBe('0.5rem');
   });
 });

@@ -89,9 +89,13 @@ export function isNodeModulesPath(fileName: string): boolean {
   return /node_modules[\\/]/.test(fileName);
 }
 
-/** ソースパスが MUI パッケージ配下かどうか */
+/**
+ * ソースパスが MUI パッケージ配下かどうか。
+ * Viteの開発サーバーは依存を`node_modules/.vite/deps/@mui_material.js`のように
+ * 1ファイルへまとめて配るので、その名前もMUIとみなす。
+ */
 export function isMuiPath(fileName: string): boolean {
-  return /node_modules[\\/]@mui[\\/]/.test(fileName);
+  return /node_modules[\\/](@mui[\\/]|\.vite[\\/]deps[\\/]@mui_)/.test(fileName);
 }
 
 /**

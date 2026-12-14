@@ -87,6 +87,40 @@ export function parseSizePx(value: unknown): number | null {
 }
 
 /**
+ * rem の値をページのルートの文字サイズで px の文字列にする。rem 以外はそのまま返す。
+ * parseSizePx は rem を 16px で換算するので、ルートの文字サイズを変えたページではずれる。
+ */
+export function remToPx(value: string, rootFontSize: string): string {
+  const m = value.trim().match(/^(-?\d+(?:\.\d+)?)rem$/);
+  const root = parseFloat(rootFontSize);
+  if (!m || !Number.isFinite(root)) return value;
+  return `${parseFloat(m[1]) * root}px`;
+}
+
+/** CSS変数名からページでの値を引く関数 (見つからなければ空文字) */
+export type CssVarResolver = (name: string) => string;
+
+/**
+ * MUIのCSS変数モード (`cssVariables: true`) の spacing の戻り値を px にする。
+ * `var(--mui-spacing)` と `calc(3 * var(--mui-spacing))` の形だけを読む (既定値付きも可)。
+ * ページ内のテーマは既定値を持たないことがあるので、基準はページで宣言された値を先に使い、
+ * 無ければ var の既定値を使う。
+ */
+export function parseMuiSpacingVar(value: unknown, resolveVar?: CssVarResolver): number | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  const VAR = 'var\\(\\s*(--[\\w-]+)\\s*(?:,\\s*([^()]+?)\\s*)?\\)';
+  const base = (name: string, fallback: string | undefined): number | null =>
+    parseSizePx(resolveVar?.(name).trim() ?? '') ?? (fallback === undefined ? null : parseSizePx(fallback));
+  const plain = v.match(new RegExp(`^${VAR}$`));
+  if (plain) return base(plain[1], plain[2]);
+  const calc = v.match(new RegExp(`^calc\\(\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\*\\s*${VAR}\\s*\\)$`));
+  if (!calc) return null;
+  const px = base(calc[2], calc[3]);
+  return px === null ? null : parseFloat(calc[1]) * px;
+}
+
+/**
  * トークンをサイズカテゴリに分類する。長さ (px 換算可能) かつ用途が判別できるものだけ
  * カテゴリを返し、それ以外 (色・非長さ・手がかり無し) は null で「サイズとして登録しない」。
  * - $type/type があればそれを一次シグナルにする (非長さ型は明示的に除外)
@@ -192,8 +226,9 @@ const MUI_MAX_COLORS = 300;
  * - shape.borderRadius → radius トークン
  * - typography.<variant>.fontSize → font トークン (rem は ×16)
  * 解釈できない値は黙ってスキップし、テーマ形でない入力は空辞書を返す。
+ * resolveVar は CSS変数モードの spacing (`calc(k * var(--mui-spacing))`) の基準を引くのに使う。
  */
-export function parseMuiTheme(theme: unknown): TokenDict {
+export function parseMuiTheme(theme: unknown, resolveVar?: CssVarResolver): TokenDict {
   const dict: TokenDict = { colors: [], sizes: [] };
   if (!theme || typeof theme !== 'object') return dict;
   const t = theme as Record<string, unknown>;
@@ -225,7 +260,8 @@ export function parseMuiTheme(theme: unknown): TokenDict {
     let px: number | null = null;
     if (typeof spacing === 'function') {
       try {
-        px = parseSizePx((spacing as (n: number) => unknown)(k));
+        const out = (spacing as (n: number) => unknown)(k);
+        px = parseSizePx(out) ?? parseMuiSpacingVar(out, resolveVar);
       } catch {
         px = null;
       }

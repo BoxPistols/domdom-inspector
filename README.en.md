@@ -27,8 +27,8 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 | Colors, spacing, radius, font sizes | Yes | Yes |
 | Declared CSS variable names | Yes | Yes |
 | Matches against the MUI theme (token names) | Yes | Yes |
-| MUI / your code / other classification | Decided from the source path | Guessed from `Mui…` class names; other libraries may show as green (your code) |
-| Component names in the Alt+Click list | Yes | Shortened names |
+| MUI / your code / other classification | Decided from the source path | Only MUI is told apart, from `Mui…` class names; everything else, your own components included, shows as gray |
+| Component names in the Alt+Click list | Yes | No (the list is empty) |
 | Source file name and line number | Yes | No |
 
 On pages without React, the colors, spacing, radius, font sizes and CSS variable names above are still read.

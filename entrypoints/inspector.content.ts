@@ -3,7 +3,7 @@ import { Inspector } from '../src/inspector';
 import { findMuiTheme, findMuiThemeFromDom } from '../src/muiTheme';
 import { Overlay } from '../src/overlay';
 import { DEV_MATCHES } from '../src/matches';
-import { EMPTY_TOKEN_DICT, parseMuiTheme, type TokenDict } from '../src/tokenDict';
+import { EMPTY_TOKEN_DICT, parseMuiTheme, remToPx, type TokenDict } from '../src/tokenDict';
 import { BRIDGE_SOURCE, DEFAULT_SETTINGS, DEFAULT_STRINGS, PAGE_SOURCE } from '../src/types';
 
 /**
@@ -131,7 +131,8 @@ export default defineContentScript({
       try {
         const theme = findMuiTheme(hookState.roots) ?? findMuiThemeFromDom();
         if (!theme) return;
-        dict = parseMuiTheme(theme);
+        const rootStyle = getComputedStyle(document.documentElement);
+        dict = parseMuiTheme(theme, (name) => remToPx(rootStyle.getPropertyValue(name), rootStyle.fontSize));
       } catch {
         // 壊れた Fiber / getter が throw するテーマでも抽出を恒久停止させない
         return;
