@@ -7,6 +7,7 @@ import {
   mergeTokenDicts,
   parseColor,
   parseMuiSpacingVar,
+  remToPx,
   parseMuiTheme,
   parseSizePx,
   parseTokens,
@@ -428,5 +429,13 @@ describe('MUIのCSS変数モードのspacing', () => {
     });
     expect(dict.sizes).toContainEqual({ name: 'spacing(3)', px: 24, category: 'space' });
     expect(dict.sizes).toContainEqual({ name: 'spacing(0.75)', px: 6, category: 'space' });
+  });
+});
+
+describe('remToPx', () => {
+  it('ルートの文字サイズで換算する', () => {
+    expect(remToPx(' 0.5rem', '10px')).toBe('5px');
+    expect(remToPx('8px', '10px')).toBe('8px');
+    expect(remToPx('0.5rem', '')).toBe('0.5rem');
   });
 });

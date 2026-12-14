@@ -86,6 +86,17 @@ export function parseSizePx(value: unknown): number | null {
   return m[2] === 'rem' ? n * 16 : n;
 }
 
+/**
+ * rem の値をページのルートの文字サイズで px の文字列にする。rem 以外はそのまま返す。
+ * parseSizePx は rem を 16px で換算するので、ルートの文字サイズを変えたページではずれる。
+ */
+export function remToPx(value: string, rootFontSize: string): string {
+  const m = value.trim().match(/^(-?\d+(?:\.\d+)?)rem$/);
+  const root = parseFloat(rootFontSize);
+  if (!m || !Number.isFinite(root)) return value;
+  return `${parseFloat(m[1]) * root}px`;
+}
+
 /** CSS変数名からページでの値を引く関数 (見つからなければ空文字) */
 export type CssVarResolver = (name: string) => string;
 
