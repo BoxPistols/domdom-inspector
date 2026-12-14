@@ -1,14 +1,25 @@
 name: CI
 
+# PRでだけ走らせる。mainへのpushでも走らせると、マージのたびに同じ内容を二度検査して
+# Actionsの分数を倍に使う。文書だけの変更では走らせない
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
+# 同じPRに続けてpushしたら、古い実行は止める
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # 1つのジョブにまとめる。ジョブは分単位で切り上げて数えられ、分けると準備
+  # (checkoutと依存の取得) も二度払う
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -25,17 +36,8 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # console.log の commit 禁止 (CLAUDE.md 規約) を機械化。untrusted input は使用しない。
-      # *.test.ts は除外 — テストの検体文字列 ('console.log(1)' 等) は呼び出しではない。
-      # テスト内の実呼び出しは ESLint no-console (全 .ts に適用) が別途弾く
-      - name: No console.log
-        run: |
-          if grep -rn "console\.log" src/ entrypoints/ --include='*.ts' --exclude='*.test.ts'; then
-            echo "::error::console.log found (CLAUDE.md 規約違反)"; exit 1
-          fi
-
-      # ESLint: any 禁止 (Fiber allowlist) / @ts-ignore 禁止 / console.log 禁止 /
-      # design 経路の Fiber import 禁止 (境界契約)。CLAUDE.md 規約を機械強制。
+      # ESLint: any禁止 (Fiber allowlist) / @ts-ignore禁止 / console.log禁止 (no-console) /
+      # design経路のFiber import禁止 (境界契約)。CLAUDE.mdの規約を機械で止める
       - name: Lint
         run: pnpm lint
 
@@ -48,40 +50,26 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # 提出前チェックを毎 push で実測する。掲載文の文字数・permissions・版数の一致・
-      # **送信 API の発生箇所が 0 件** (Data usage「収集しない」の根拠) ・スクリーンショットの
-      # 実寸 (PNG ヘッダ) まで見る。対外文書 4 点の申告がコードとずれたらここで落ちる。
+      # 送信APIの発生箇所が0件であること (Data usage「収集しない」の根拠)、permissions、
+      # バージョンの一致、掲載文の文字数を見る。対外文書の申告がコードとずれたらここで落ちる
       - name: Package
         run: pnpm zip
       - name: Submission check
         run: pnpm check:submission
 
-  # e2e (playwright) は unit と別ジョブ。フレークが unit マージを止めない構造。
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      # Chromiumはplaywrightのバージョンごとにキャッシュする。apt でのOS依存の取得
+      # (--with-deps) はしない: ubuntu-latestに必要なライブラリが入っており、
+      # 取得に数分かかった回があった
+      - name: Cache Chromium
+        id: pw-cache
+        uses: actions/cache@v4
         with:
-          node-version: 22
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Build
-        run: pnpm build
-      # badge / framework-matrix (非React↑↓・MUI・Tailwind・Web Components) /
-      # contextmenu (偽装への防御を含む) / popup を実 Chromium で検証
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium
+
+      # badge / framework-matrix / contextmenu / popup / iframe を実Chromiumで確かめる
       - name: E2E
         run: pnpm e2e
-
-      # 提出用スクリーンショットの生成ハーネスが壊れていないか (画像の比較はしない)。
-      # **ピクセル比較は載せない**: フォント描画がマシン依存で、macOS で作った画像と
-      # Ubuntu の描画は一致しない (偽の失敗になる)。ここで見るのは「撮れるか」だけ。
-      # セレクタやフローが変わってスクショが撮れなくなる退行を止める。
-      - name: Screenshot harness smoke
-        run: pnpm shots

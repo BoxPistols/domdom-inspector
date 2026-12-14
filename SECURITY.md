@@ -74,7 +74,7 @@ grep -rniE "https?://[a-z0-9.-]+" src entrypoints
 grep -rnE "storage\.(local|sync|session)" src entrypoints
 ```
 
-CI では console.log の混入検知・型検査・テスト・ビルドを毎 push 実行している
+CIでは、console.logの混入検知(ESLint)・型検査・テスト・ビルド・提出前チェック・e2eをPRごとに実行している
 (`.github/workflows/ci.yml`)。
 
 ## 権限の正当化(Chrome Web Store / IT 部門向け)
