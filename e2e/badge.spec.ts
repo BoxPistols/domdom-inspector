@@ -507,3 +507,46 @@ test('ページが overlay を外してもモードピルが復元される', as
 
   await page.close();
 });
+
+test('style-srcを厳しく指定したページでも、バッジの見た目が当たる', async () => {
+  // nonce付きのstyle-srcは、拡張がshadow rootに入れる<style>要素も止める。止まると
+  // 検査は始まっているのに何も見えない。実際のサイトで起きた形をlocalhostで再現する
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<style nonce="e2e">#target { width: 200px; height: 100px; padding: 8px; background: #c62828; }</style>
+</head><body><div id="target">CSP</div></body></html>`;
+  const page = await context.newPage();
+  const violations: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && m.text().includes('Content Security Policy')) violations.push(m.text());
+  });
+  await page.route(`${FIXTURE_ORIGIN}/**`, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      headers: { 'Content-Security-Policy': "style-src 'self' 'nonce-e2e'" },
+      body: html,
+    }),
+  );
+  await page.goto(`${FIXTURE_ORIGIN}/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => !!(window as unknown as Record<string, unknown>)['__DOMDOM_INSPECTOR_LOADED__'],
+    { timeout: 5000 },
+  );
+  await activate(page);
+  await page.hover('#target');
+  await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 3000 });
+
+  // CSSが当たっていればバッジは固定配置で暗い背景を持つ。当たらないとstaticで透明になる
+  const look = () =>
+    page.evaluate(() => {
+      const host = document.querySelector('domdom-inspector-overlay') as
+        | (Element & { __openRoot?: ShadowRoot })
+        | null;
+      const badge = (host?.__openRoot ?? host?.shadowRoot)?.querySelector('.badge');
+      if (!badge) return 'no badge';
+      const s = getComputedStyle(badge);
+      return `${s.position} ${s.backgroundColor}`;
+    });
+  await expect.poll(look, { timeout: 3000 }).toBe('fixed rgba(20, 20, 24, 0.92)');
+  expect(violations.map((v) => v.slice(0, 160))).toEqual([]);
+  await page.close();
+});

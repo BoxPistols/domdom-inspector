@@ -8,7 +8,7 @@ import {
   shapeClassFor,
   visibleProps,
 } from './overlayFormat';
-import { OVERLAY_CSS } from './overlayStyles';
+import { applyOverlayCss } from './overlayStyles';
 import { annotateProp, EMPTY_TOKEN_DICT, type TokenDict } from './tokenDict';
 import { lintSpacing } from './tokenLint';
 import { DEFAULT_STRINGS, type InspectInfo, type Settings, type UiStrings } from './types';
@@ -87,9 +87,7 @@ export class Overlay {
     // 全部“外れた木”になる。世代を進めて相手が捨てられるようにする (surfaceHost 参照)
     this.mountGeneration += 1;
 
-    const style = document.createElement('style');
-    style.textContent = OVERLAY_CSS;
-    root.appendChild(style);
+    applyOverlayCss(root);
 
     this.box = el('div', 'box');
     this.badge = el('div', 'badge');
