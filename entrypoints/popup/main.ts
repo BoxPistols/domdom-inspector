@@ -41,9 +41,20 @@ function applyI18n() {
 }
 
 /** 状態の文言。記号は色に頼らず状態を区別するためのもの (●使える / ○確認が要る / –不可) */
-function setStatus(mark: '●' | '○' | '–', key: MsgKey) {
+function setStatus(mark: '●' | '○' | '–', key: MsgKey, reason = '') {
   statusEl.dataset.mark = mark;
-  statusEl.textContent = msg(key);
+  statusEl.textContent = msg(key).replace('{reason}', reason);
+}
+
+/**
+ * 注入に失敗したときの文言。Chromeの理由をそのまま添える。理由を捨てると、
+ * 再読み込みで直るのか直らないのかを利用者が判断できない。管理者のポリシー
+ * (ExtensionSettingsのruntime_blocked_hosts) は拡張から変えられないので、それと分かる文言にする
+ */
+function showInjectError(e: unknown) {
+  const reason = e instanceof Error ? e.message : String(e);
+  if (/policy/i.test(reason)) setStatus('–', 'injectBlockedByPolicy');
+  else setStatus('–', 'injectError', reason);
 }
 
 /** content scriptを現在のタブへその場で注入する (登録は以後のロードにしか効かないため) */
@@ -89,8 +100,8 @@ async function register(id: string, pattern: string) {
 async function injectAndStart(tabId: number, allFrames = true) {
   try {
     await inject(tabId, allFrames);
-  } catch {
-    setStatus('–', 'injectError');
+  } catch (e) {
+    showInjectError(e);
     return;
   }
   // inspect-on は既にONなら何もしない。ページ側のトーストが開始の合図になる

@@ -127,6 +127,56 @@ describe('matchColor', () => {
   });
 });
 
+describe('matchColor の役割による名前の選択', () => {
+  // MUIの既定のテーマで白に一致する名前は複数ある。辞書の並び順はテーマの書き順で決まる
+  const WHITE: TokenDict = {
+    colors: [
+      { name: 'palette.common.white', r: 255, g: 255, b: 255, a: 1 },
+      { name: 'palette.primary.contrastText', r: 255, g: 255, b: 255, a: 1 },
+      { name: 'palette.background.paper', r: 255, g: 255, b: 255, a: 1 },
+      { name: 'palette.text.primary', r: 255, g: 255, b: 255, a: 1 },
+    ],
+    sizes: [],
+  };
+  it('背景にはbackground系の名前を出す', () => {
+    expect(annotateProp({ label: 'bg', value: '#ffffff' }, WHITE)).toEqual({
+      kind: 'hit',
+      names: ['palette.background.paper'],
+    });
+  });
+  it('文字色にはtext系、無ければcontrastTextを出す', () => {
+    expect(annotateProp({ label: 'color', value: '#ffffff' }, WHITE)).toEqual({
+      kind: 'hit',
+      names: ['palette.text.primary'],
+    });
+    const noText = { ...WHITE, colors: WHITE.colors.filter((c) => !c.name.includes('.text.')) };
+    expect(matchColor(noText, '#ffffff', 'color')?.hit).toBe('palette.primary.contrastText');
+  });
+  it('colorSchemes配下の名前にも同じ規則が効く', () => {
+    const dict: TokenDict = {
+      colors: [
+        { name: 'dark.palette.primary.contrastText', r: 0, g: 0, b: 0, a: 1 },
+        { name: 'dark.palette.background.default', r: 0, g: 0, b: 0, a: 1 },
+      ],
+      sizes: [],
+    };
+    expect(matchColor(dict, '#000', 'bg')?.hit).toBe('dark.palette.background.default');
+  });
+  it('役割を渡さなければ辞書の並び順で先勝ち', () => {
+    expect(matchColor(WHITE, '#ffffff')?.hit).toBe('palette.common.white');
+  });
+  it('役割に合う名前でも一致の範囲外なら選ばない', () => {
+    const dict: TokenDict = {
+      colors: [
+        { name: 'palette.primary.contrastText', r: 255, g: 255, b: 255, a: 1 },
+        { name: 'palette.background.paper', r: 250, g: 250, b: 250, a: 1 },
+      ],
+      sizes: [],
+    };
+    expect(matchColor(dict, '#ffffff', 'bg')?.hit).toBe('palette.primary.contrastText');
+  });
+});
+
 describe('matchSize', () => {
   it('±0.25px は hit、±4px は nearest (同カテゴリ内)', () => {
     expect(matchSize(DICT, 8, 'space')?.hit).toBe('space/2');
