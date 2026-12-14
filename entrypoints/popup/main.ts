@@ -1,9 +1,18 @@
 // popupは入口だけを持つ: 対象ページの状態 / 検査の開始 / 全サイトの許可。
 // 設定項目は置かない (表示設定は issue #12、トークン貼り付けは issue #13)。
 
+import { isUiLang, messageIn, uiStringsIn, type UiLang } from '../../src/localeStrings';
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 type MsgKey = Parameters<typeof browser.i18n.getMessage>[0];
-const msg = (key: MsgKey) => browser.i18n.getMessage(key) || '';
+
+/**
+ * 表示言語。'auto' はChromeの言語に従う。確かめるために一時的に変えるもので保存しない。
+ * popupを開き直したときは、対象タブのcontent scriptが覚えている言語を問い合わせて合わせる
+ */
+let uiLang: UiLang | 'auto' = 'auto';
+const msg = (key: MsgKey) =>
+  (uiLang === 'auto' ? browser.i18n.getMessage(key) : messageIn(uiLang, key)) || '';
 
 const ALL_ORIGINS = { origins: ['*://*/*'] };
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -34,6 +43,9 @@ function applyI18n() {
   // 使い方の言語は、Chromeが実際に選んだ文言の言語に合わせる。getUILanguage() は
   // ブラウザの表示言語で、文言の選択と食い違うことがある (文言は日本語・使い方は英語になった)
   const ja = msg('helpLocale') === 'ja';
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="lang"]')) {
+    radio.checked = radio.value === uiLang;
+  }
   for (const el of document.querySelectorAll<HTMLElement>('[data-help]')) {
     el.hidden = el.dataset.help !== (ja ? 'ja' : 'en');
   }
@@ -104,6 +116,7 @@ async function injectAndStart(tabId: number, allFrames = true) {
     showInjectError(e);
     return;
   }
+  sendLang(tabId);
   // inspect-on は既にONなら何もしない。ページ側のトーストが開始の合図になる
   browser.tabs.sendMessage(tabId, { type: 'inspect-on' }).catch(() => {});
   window.close();
@@ -118,6 +131,7 @@ async function injectAndStart(tabId: number, allFrames = true) {
  */
 async function toggleInspect(tabId: number) {
   try {
+    sendLang(tabId);
     await browser.tabs.sendMessage(tabId, { type: 'toggle-inspect' }, { frameId: 0 });
     window.close();
   } catch {
@@ -213,6 +227,52 @@ allSitesEl.addEventListener('change', () => {
   })();
 });
 
+/**
+ * 選んだ表示言語をタブの全フレームのcontent scriptへ渡す。'auto' のときは何も送らない:
+ * 送らなければbridgeはChromeの言語の文言を使う。'auto' へ戻したときだけ null を送って解除する
+ */
+let langChanged = false;
+function sendLang(tabId: number) {
+  if (uiLang === 'auto' && !langChanged) return;
+  const message =
+    uiLang === 'auto'
+      ? { type: 'set-lang', lang: null }
+      : { type: 'set-lang', lang: uiLang, strings: uiStringsIn(uiLang) };
+  browser.tabs.sendMessage(tabId, message).catch(() => {
+    // content scriptが居ないタブ。検査を始めるときに注入してから送り直す
+  });
+}
+
+for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="lang"]')) {
+  radio.addEventListener('change', () => {
+    const value = radio.value;
+    uiLang = isUiLang(value) ? value : 'auto';
+    langChanged = true;
+    applyI18n();
+    void detect();
+    if (siteTabId !== null) sendLang(siteTabId);
+  });
+}
+
+/** タブ側が覚えている表示言語に合わせる。content scriptが居なければChromeの言語のまま */
+async function restoreLang() {
+  if (siteTabId === null) return;
+  const res = (await browser.tabs
+    .sendMessage(siteTabId, { type: 'get-lang' }, { frameId: 0 })
+    .catch(() => null)) as { lang?: unknown } | null;
+  if (!isUiLang(res?.lang)) return;
+  uiLang = res.lang;
+  applyI18n();
+  await detect();
+}
+
+// 詳しい説明はREADMEに置く。表示中の言語のREADMEを開く
+$('readme').addEventListener('click', () => {
+  const file = msg('helpLocale') === 'ja' ? 'README.md' : 'README.en.md';
+  void browser.tabs.create({ url: `https://github.com/BoxPistols/domdom-inspector/blob/main/${file}` });
+  window.close();
+});
+
 // ショートカットの変更はChromeのページに委ねる (拡張から書き換えるAPIが無い)
 $('configureShortcuts').addEventListener('click', () => {
   void browser.tabs.create({ url: 'chrome://extensions/shortcuts' });
@@ -225,4 +285,4 @@ $('version').textContent = `v${browser.runtime.getManifest().version}`;
 void browser.commands.getAll().then((cmds) => {
   $('shortcut').textContent = cmds.find((c) => c.name === 'toggle-inspect')?.shortcut ?? '';
 });
-void refreshAllSites().then(detect);
+void refreshAllSites().then(detect).then(restoreLang);

@@ -95,6 +95,7 @@ popup のショートカット表示は `chrome.commands.getAll()` の実バイ�
 - カタログ: `public/_locales/{en,ja}/messages.json`(単一の真実のソース)
 - MAIN world は拡張 API を使えないため、bridge (ISOLATED) が `browser.i18n` で解決した文字列を postMessage で注入。英語をコード内の既定値として持ち、解決前でも動作する
 - popup は `data-i18n` 属性で流し込み、ヘルプは UI 言語で英/日ブロックを出し分け
+- 表示を確かめるときは、popupの最下行の「表示言語」で日本語・英語に一時的に切り替えられる。popupとそのタブのバッジに効き、タブを読み込み直すとChromeの言語に戻る(何も保存しない)
 
 ## Store distribution / ストア配信 (Chrome Web Store)
 

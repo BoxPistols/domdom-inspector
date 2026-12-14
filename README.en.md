@@ -93,6 +93,7 @@ English (`default_locale`) and Japanese via `chrome.i18n`, switching automatical
 - Catalogs: `public/_locales/{en,ja}/messages.json` (single source of truth)
 - The MAIN world cannot use extension APIs, so the bridge (ISOLATED) resolves strings via `browser.i18n` and injects them via postMessage. English defaults live in code, so everything works even before resolution
 - The popup fills strings via `data-i18n` attributes; help shows the English/Japanese block matching the UI language
+- To check the UI, the "Language" switch at the bottom of the popup changes it to Japanese or English for a while. It applies to the popup and that tab's badge, and reloading the tab returns to Chrome's language (nothing is stored)
 
 ## Store distribution (Chrome Web Store)
 

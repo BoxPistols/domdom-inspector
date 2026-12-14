@@ -235,3 +235,49 @@ test('使い方の本文は、ボタンの文言と同じ言語で出る', async
   expect(shown).toBe(/[ぁ-んァ-ン一-龯]/.test(label) ? 'ja' : 'en');
   await popup.close();
 });
+
+test('表示言語を切り替えると、popupとそのタブのオーバーレイが同じ言語になり、開き直しても続く', async () => {
+  // 確かめるための一時的な切り替え。保存はせず、タブのcontent scriptが覚えている
+  const origin = 'http://localhost:9913';
+  const page = await context.newPage();
+  // オーバーレイは閉じたshadow rootなので、中を読むために開いたものを退避する
+  await page.addInitScript(() => {
+    const orig = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+      const root = orig.call(this, { ...init, mode: 'open' });
+      (this as Element & { __openRoot?: ShadowRoot }).__openRoot = root;
+      return root;
+    };
+  });
+  await page.route(`${origin}/**`, (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><body><p id="t">x</p></body>' }),
+  );
+  await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+  const tab = { id: await lastTabId(), url: `${origin}/` };
+  const overlayText = () =>
+    page.evaluate(() => {
+      const host = document.querySelector('domdom-inspector-overlay') as (Element & { __openRoot?: ShadowRoot }) | null;
+      return host?.__openRoot?.textContent ?? '';
+    });
+
+  for (const [lang, label, pill, offToast] of [
+    ['en', 'Inspect this page', 'Esc to exit', 'Inspect OFF'],
+    ['ja', 'このページを検査', 'インスペクト中', 'インスペクト OFF'],
+  ] as const) {
+    const popup = await openPopupFor(tab);
+    await popup.locator(`input[name="lang"][value="${lang}"]`).click();
+    await expect(popup.locator('#inspect')).toContainText(label);
+    await expect(popup.locator('html')).toHaveAttribute('lang', lang);
+    await popup.locator('#inspect').click();
+    await expect.poll(overlayText, { timeout: 3000 }).toContain(pill);
+    await popup.close();
+    // もう一度押して切る (次の言語で開始し直すため)
+    const off = await openPopupFor(tab);
+    await expect(off.locator(`input[name="lang"][value="${lang}"]`)).toBeChecked();
+    await expect(off.locator('#inspect')).toContainText(label);
+    await off.locator('#inspect').click();
+    await expect.poll(overlayText, { timeout: 3000 }).toContain(offToast);
+    await off.close();
+  }
+  await page.close();
+});

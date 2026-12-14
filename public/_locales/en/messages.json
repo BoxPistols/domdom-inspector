@@ -12,7 +12,7 @@
     "message": "Inspect this element"
   },
   "hintAllSites": {
-    "message": "Loads the inspector on every page, so the right-click “Inspect this element” works without pressing the button first. Chrome warns that the extension can read all sites; it only reads the page you inspect, and sends and stores nothing."
+    "message": "Lets you start from the right-click “Inspect this element”, too. It reads only the page you inspect, and sends and stores nothing."
   },
   "permDenied": {
     "message": "Permission was not granted."
@@ -156,5 +156,14 @@
   },
   "popupThisTabOnly": {
     "message": "You can inspect this tab. No permission prompt is needed."
+  },
+  "btnReadme": {
+    "message": "Full guide (GitHub)"
+  },
+  "labelLanguage": {
+    "message": "Language"
+  },
+  "langAuto": {
+    "message": "Auto"
   }
 }

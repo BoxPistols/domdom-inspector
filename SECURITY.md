@@ -69,6 +69,8 @@ grep -rniE "importScripts|createElement\(.script" src entrypoints
 #    (a) src/matches.ts の対象オリジン (http/https の localhost / 127.0.0.1) — loopbackで
 #        外部ホストではない (content scriptのマッチパターン)
 #    (b) コメント内の例
+#    (c) popupの「詳しい説明(GitHub)」で開くREADMEのURL — 利用者が押したときにタブで開くだけで、
+#        拡張がリクエストを送るのではない
 grep -rniE "https?://[a-z0-9.-]+" src entrypoints
 # ④ 永続化するもの — ヒット0件 (何も保存しない)
 grep -rnE "storage\.(local|sync|session)" src entrypoints
