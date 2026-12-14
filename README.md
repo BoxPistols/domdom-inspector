@@ -1,6 +1,6 @@
 # DomDom Inspector
 
-[![CI](https://github.com/BoxPistols/domdom-inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/BoxPistols/domdom-inspector/actions/workflows/ci.yml)
+[![CI](https://github.com/BoxPistols/domdom-inspector/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/BoxPistols/domdom-inspector/actions/workflows/ci.yml)
 
 [English](./README.en.md) | **日本語**
 

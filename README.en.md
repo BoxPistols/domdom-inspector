@@ -2,7 +2,7 @@
 
 **English** | [日本語](./README.md)
 
-[![CI](https://github.com/BoxPistols/domdom-inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/BoxPistols/domdom-inspector/actions/workflows/ci.yml)
+[![CI](https://github.com/BoxPistols/domdom-inspector/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/BoxPistols/domdom-inspector/actions/workflows/ci.yml)
 
 **Hover any element to see its design values — and match them against your design tokens.**
 A zero-config Chrome extension for design measurement on any website: MUI, Tailwind, CSS Modules, or plain CSS.

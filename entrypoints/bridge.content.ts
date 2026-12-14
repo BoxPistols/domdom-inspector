@@ -121,6 +121,24 @@ export default defineContentScript({
     }
     window.addEventListener('message', onPageMessage);
 
+    // 子フレームは後から読み込まれることがある。popupで選んだ表示言語はトップフレームの
+    // bridgeが覚えているので、backgroundに頼んで問い合わせ、同じ言語にそろえる
+    if (window !== window.top) {
+      safe(() =>
+        browser.runtime
+          .sendMessage({ type: 'frame-lang' })
+          .then((res: unknown) => {
+            const next = res && typeof res === 'object' ? parseOverride(res) : null;
+            if (!next || retired) return;
+            override = next;
+            pushStrings();
+          })
+          .catch(() => {
+            // backgroundが応答しない。Chromeの言語のまま
+          }),
+      );
+    }
+
     pushStrings();
     safe(() =>
       browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -130,7 +148,8 @@ export default defineContentScript({
           pushStrings();
         }
         if (message?.type === 'get-lang' && sender.id === browser.runtime.id && !sender.tab) {
-          sendResponse({ lang: override?.lang ?? null });
+          // 文言も返す: 後から読み込まれた子フレームのbridgeが、backgroundを通して同じ言語にそろえる
+          sendResponse(override ?? { lang: null });
         }
         if (message?.type === 'toggle-inspect') {
           window.postMessage({ source: BRIDGE_SOURCE, type: 'toggle' }, '*');

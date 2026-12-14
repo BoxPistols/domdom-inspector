@@ -240,9 +240,28 @@ function sendLang(tabId: number) {
     uiLang === 'auto'
       ? { type: 'set-lang', lang: null }
       : { type: 'set-lang', lang: uiLang, strings: uiStringsIn(uiLang) };
-  browser.tabs.sendMessage(tabId, message).catch(() => {
-    // content scriptが居ないタブ。検査を始めるときに注入してから送り直す
+  browser.tabs.sendMessage(tabId, message).catch(async () => {
+    // content scriptが居ないタブ (未許可のサイト)。選んだ言語を覚えさせるため、bridgeだけを
+    // 先に入れてから送り直す。入れないと、popupを閉じた時点で選択が消える。
+    // bridgeはページに何も表示せず、検査を始めたときは二重注入のガードで入れ直されない
+    if (action !== 'inject' || uiLang === 'auto') return;
+    try {
+      await injectBridge(tabId);
+      await browser.tabs.sendMessage(tabId, message);
+    } catch {
+      // 注入できないページ。検査を始めるときに、注入してから送り直す
+    }
   });
+}
+
+async function injectBridge(tabId: number) {
+  const files = ['/content-scripts/bridge.js' as const];
+  try {
+    await browser.scripting.executeScript({ target: { tabId, allFrames: true }, files });
+  } catch {
+    // activeTabでは別オリジンのiframeに権限が無い。トップフレームだけで入れ直す
+    await browser.scripting.executeScript({ target: { tabId, frameIds: [0] }, files });
+  }
 }
 
 for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="lang"]')) {
