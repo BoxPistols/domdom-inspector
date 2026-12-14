@@ -57,16 +57,16 @@
     "message": "クリックで固定 · ↑↓で範囲を広げる・狭める"
   },
   "navPinnedHint": {
-    "message": "固定中 · ↑↓キーでも動かせます · もう一度クリックかEscで解除"
+    "message": "選択を固定中 · ↑↓キーでも動かせます · もう一度クリックかEscで解除"
   },
   "navOuter": {
-    "message": "↑ 広げる(外側)"
+    "message": "広げる(外側)"
   },
   "navInner": {
-    "message": "↓ 狭める(内側)"
+    "message": "狭める(内側)"
   },
   "navUnpin": {
-    "message": "固定を外す"
+    "message": "ホバーで選び直す"
   },
   "noInnerElement": {
     "message": "これ以上内側の要素はありません"

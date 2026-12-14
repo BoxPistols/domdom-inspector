@@ -57,16 +57,16 @@
     "message": "Click to pin · ↑↓ to widen or narrow"
   },
   "navPinnedHint": {
-    "message": "Pinned · ↑↓ keys work too · click it again or press Esc to unpin"
+    "message": "Selection pinned · ↑↓ keys work too · click it again or press Esc to unpin"
   },
   "navOuter": {
-    "message": "↑ Wider (parent)"
+    "message": "Wider (parent)"
   },
   "navInner": {
-    "message": "↓ Narrower (child)"
+    "message": "Narrower (child)"
   },
   "navUnpin": {
-    "message": "Unpin"
+    "message": "Pick by hovering"
   },
   "noInnerElement": {
     "message": "No further inner element"

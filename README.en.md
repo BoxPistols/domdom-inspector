@@ -81,7 +81,7 @@ The extension only reads the page — it never stores page content and never exe
 
 - `Alt+Shift+I` — toggle inspect mode (rebindable at `chrome://extensions/shortcuts` via "Change the shortcut…" under "How to use" in the popup)
 - `Alt+Click` — list the components that rendered the element
-- Click — pin the selection. The badge then shows buttons to widen it (parent), narrow it (child) or unpin. Click it again to unpin
+- Click — pin the selection. The badge then shows buttons to widen it (parent), narrow it (child) or go back to picking by hover. Click it again to unpin
 - `↑` / `↓` — widen to the parent / narrow to the child, with or without pinning
 - `Esc` — unpin; if nothing is pinned, exit inspect mode
 

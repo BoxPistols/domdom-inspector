@@ -190,8 +190,10 @@ export class Overlay {
     const row = el('div', 'nav');
     if (nav.pinned && this.navHandlers) {
       const handlers = this.navHandlers;
-      const button = (label: string, run: () => void, enabled = true) => {
-        const b = el('button', undefined, label);
+      const button = (label: string, run: () => void, enabled = true, arrow?: 'up' | 'down') => {
+        const b = el('button');
+        if (arrow) b.append(arrowIcon(arrow));
+        b.append(label);
         b.disabled = !enabled;
         b.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -200,8 +202,8 @@ export class Overlay {
         return b;
       };
       row.append(
-        button(this.strings.navOuter, () => handlers.outer()),
-        button(this.strings.navInner, () => handlers.inner(), nav.canInner),
+        button(this.strings.navOuter, () => handlers.outer(), true, 'up'),
+        button(this.strings.navInner, () => handlers.inner(), nav.canInner, 'down'),
         button(this.strings.navUnpin, () => handlers.unpin()),
       );
     }
@@ -424,4 +426,20 @@ export class Overlay {
       this.toastEl.style.display = 'none';
     }, ms);
   }
+}
+
+/**
+ * 範囲ボタンの矢印。文字の「↑」はボタンの文字サイズで描かれて細く小さく、形もフォント次第で
+ * 変わるので、線の太さを決めたSVGにする。名前はラベルが担うので読み上げからは外す
+ */
+function arrowIcon(dir: 'up' | 'down'): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('nav-icon');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', dir === 'up' ? 'M12 20V4M5 11l7-7 7 7' : 'M12 4v16M5 13l7 7 7-7');
+  svg.append(path);
+  return svg;
 }

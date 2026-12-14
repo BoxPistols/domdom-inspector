@@ -569,7 +569,8 @@ test('クリックで固定すると、バッジのボタンを実際のマウ�
       const b = root?.querySelector('.badge');
       const buttons = [...(b?.querySelectorAll('.nav button') ?? [])].map((x) => {
         const r = x.getBoundingClientRect();
-        return { text: x.textContent ?? '', x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, disabled: (x as HTMLButtonElement).disabled };
+        const icon = x.querySelector('svg')?.getBoundingClientRect();
+        return { text: x.textContent ?? '', icon: icon ? icon.width : 0, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, disabled: (x as HTMLButtonElement).disabled };
       });
       return { name: b?.querySelector('.name')?.textContent ?? '', hint: b?.querySelector('.nav .hint')?.textContent ?? '', buttons };
     });
@@ -583,6 +584,9 @@ test('クリックで固定すると、バッジのボタンを実際のマウ�
   expect(pinned.name).toContain('<div>');
   expect(pinned.buttons).toHaveLength(3);
   for (const b of pinned.buttons) expect(b.h).toBeGreaterThanOrEqual(44);
+  // 矢印は文字ではなく18pxのアイコンで出す。解除のボタンは名前で動きを伝えるので矢印を持たない
+  expect(pinned.buttons.map((b) => b.icon)).toEqual([18, 18, 0]);
+  for (const b of pinned.buttons) expect(b.text).not.toMatch(/[↑↓]/);
 
   // ボタンまでマウスを動かす途中で選択が移らない
   const wider = pinned.buttons[0];
@@ -596,7 +600,7 @@ test('クリックで固定すると、バッジのボタンを実際のマウ�
   await page.mouse.click(narrower.x, narrower.y);
   await expect.poll(async () => (await badge()).name).toContain('<div>');
 
-  // 固定を外すとボタンが消え、案内だけに戻る
+  // ホバーで選び直すボタンを押すとボタンが消え、案内だけに戻る
   const unpin = (await badge()).buttons[2];
   await page.mouse.click(unpin.x, unpin.y);
   await expect.poll(async () => (await badge()).buttons.length).toBe(0);
