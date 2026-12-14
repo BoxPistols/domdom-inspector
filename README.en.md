@@ -16,7 +16,7 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 - **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens
 - Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
 - Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
-- **Parent/child navigation** — `↑` moves to the parent element, `↓` back to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
+- **Parent/child navigation** — click to pin the selection, then use the badge buttons (or `↑` / `↓`) to widen it to the parent or narrow it to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
 - Works anywhere — React apps (dev or production build) and non-React pages alike. On React development builds, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
 - **Bilingual** — English / Japanese UI, switches with the browser locale
 
@@ -81,8 +81,9 @@ The extension only reads the page — it never stores page content and never exe
 
 - `Alt+Shift+I` — toggle inspect mode (rebindable at `chrome://extensions/shortcuts` via "Change the shortcut…" under "How to use" in the popup)
 - `Alt+Click` — list the components that rendered the element
-- `↑` / `↓` — move selection to parent/child elements
-- `Esc` — exit inspect mode
+- Click — pin the selection. The badge then shows buttons to widen it (parent), narrow it (child) or unpin. Click it again to unpin
+- `↑` / `↓` — widen to the parent / narrow to the child, with or without pinning
+- `Esc` — unpin; if nothing is pinned, exit inspect mode
 
 The popup shows the actual bindings from `chrome.commands.getAll()` in OS-native notation (⌥⇧I on Mac).
 

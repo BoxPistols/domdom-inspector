@@ -13,6 +13,19 @@ import { annotateProp, EMPTY_TOKEN_DICT, type TokenDict } from './tokenDict';
 import { lintSpacing } from './tokenLint';
 import { DEFAULT_STRINGS, type InspectInfo, type Settings, type UiStrings } from './types';
 
+/** バッジの範囲の操作 (固定中のボタン) が呼ぶ先。Inspectorが渡す */
+export interface BadgeNavHandlers {
+  outer(): void;
+  inner(): void;
+  unpin(): void;
+}
+
+/** バッジに出す範囲の操作の状態。pinned=falseなら案内の行だけ、trueならボタンも出す */
+export interface BadgeNavState {
+  pinned: boolean;
+  canInner: boolean;
+}
+
 /** lintSpacing に渡すグリッド幅 (px)。警告文の {grid} 表示と必ず一致させる */
 const SPACING_GRID = 4;
 
@@ -64,6 +77,7 @@ export class Overlay {
 
   /** Figma トークン辞書 (bridge → inspector.content 経由で注入)。空 = 照合オフ */
   private tokenDict: TokenDict = EMPTY_TOKEN_DICT;
+  private navHandlers: BadgeNavHandlers | null = null;
 
   updateSettings(settings: Settings) {
     this.settings = settings;
@@ -150,14 +164,49 @@ export class Overlay {
     this.inspectPillEl?.classList.remove('on');
   }
 
+  setNavHandlers(handlers: BadgeNavHandlers) {
+    this.navHandlers = handlers;
+  }
+
   /** ハイライト + バッジを対象要素に合わせて表示 (FR-02 / FR-03) */
-  show(element: Element, info: InspectInfo) {
+  show(element: Element, info: InspectInfo, nav?: BadgeNavState) {
     this.ensureMounted();
     const rect = element.getBoundingClientRect();
     const color = colorFor(info.classification, this.settings.colors);
     this.positionBox(rect, color);
     this.buildBadge(info, color);
+    this.buildNav(nav);
     this.positionBadge(rect);
+  }
+
+  /**
+   * 範囲を広げる・狭める操作の案内とボタン。上下キーは見えないので、固定していない
+   * ときも案内を常に出す。ボタンは固定中だけ出す: 固定していないバッジはマウスに
+   * 合わせて選び直されるので、ボタンまでマウスを動かす途中で選択が移ってしまう
+   */
+  private buildNav(nav: BadgeNavState | undefined) {
+    this.badge.classList.toggle('pinned', !!nav?.pinned);
+    if (!nav) return;
+    const row = el('div', 'nav');
+    if (nav.pinned && this.navHandlers) {
+      const handlers = this.navHandlers;
+      const button = (label: string, run: () => void, enabled = true) => {
+        const b = el('button', undefined, label);
+        b.disabled = !enabled;
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          run();
+        });
+        return b;
+      };
+      row.append(
+        button(this.strings.navOuter, () => handlers.outer()),
+        button(this.strings.navInner, () => handlers.inner(), nav.canInner),
+        button(this.strings.navUnpin, () => handlers.unpin()),
+      );
+    }
+    row.append(el('span', 'hint', nav.pinned ? this.strings.navPinnedHint : this.strings.navHint));
+    this.badge.append(row);
   }
 
   /** ハイライト枠を対象要素の矩形・分類色に合わせる */

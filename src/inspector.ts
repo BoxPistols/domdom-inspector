@@ -117,6 +117,11 @@ export class Inspector {
   private navStack: Element[] = [];
   /** キーボード選択中はマウスの微動でホバー追従に戻さないためのフラグ */
   private keyboardNav = false;
+  /**
+   * クリックで選択を固定しているか。固定中はマウスを動かしても選び直さず、バッジに
+   * 範囲を広げる・狭めるボタンを出す。上下キーを知らなくても範囲を変えられるようにするため
+   */
+  private pinned = false;
   private lastPointer = { x: 0, y: 0 };
   // ---- 選択中の要素の live 追従 (issue #19) ----
   private liveMutation: MutationObserver | null = null;
@@ -129,7 +134,18 @@ export class Inspector {
     private overlay: Overlay,
     private strings: UiStrings = DEFAULT_STRINGS,
     private options: InspectorOptions = {},
-  ) {}
+  ) {
+    overlay.setNavHandlers({
+      outer: () => this.goOuter(),
+      inner: () => this.goInner(),
+      unpin: () => this.unpin(),
+    });
+  }
+
+  /** 固定しているか (テストと呼び出し側の確認用) */
+  isPinned(): boolean {
+    return this.pinned;
+  }
 
   applySettings(settings: Settings) {
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
@@ -218,6 +234,7 @@ export class Inspector {
     this.currentInfo = null;
     this.navStack = [];
     this.keyboardNav = false;
+    this.pinned = false;
     if (this.options.announce !== false) this.overlay.toast(this.strings.inspectOff);
     this.options.onStateChange?.(false);
   }
@@ -228,7 +245,7 @@ export class Inspector {
     this.lastLiveSync = Date.now();
     this.observeLive(element);
     if (this.currentInfo) {
-      this.overlay.show(element, this.currentInfo);
+      this.overlay.show(element, this.currentInfo, this.navState());
     } else {
       this.overlay.hideHighlight();
     }
@@ -309,12 +326,73 @@ export class Inspector {
       return;
     }
     this.currentInfo = inspectElement(element, this.settings.muiSkip);
-    if (this.currentInfo) this.overlay.show(element, this.currentInfo);
+    if (this.currentInfo) this.overlay.show(element, this.currentInfo, this.navState());
     else this.overlay.hideHighlight();
+  }
+
+  private navState() {
+    return { pinned: this.pinned, canInner: this.innerCandidate() !== null };
+  }
+
+  /**
+   * ↓ (内側) で選ぶ要素。↑で遡った履歴があればそれに戻る。固定中で履歴が無いときは、
+   * 最後にマウスがあった位置を含む子要素、無ければ最初の子要素へ降りる
+   * (大きな枠をクリックで固定してから中へ狭めていけるように)。
+   */
+  private innerCandidate(): Element | null {
+    for (let i = this.navStack.length - 1; i >= 0; i -= 1) {
+      if (this.navStack[i].isConnected) return this.navStack[i];
+    }
+    if (!this.pinned || !this.currentElement) return null;
+    const children = [...this.currentElement.children];
+    const { x, y } = this.lastPointer;
+    const under = children.find((c) => {
+      const r = c.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+    return under ?? children[0] ?? null;
+  }
+
+  /** 1つ外側へ。外側が無ければ知らせる */
+  private goOuter(): void {
+    if (!this.currentElement) return;
+    const parent = resolveOuterElement(this.currentElement, getParentComponentElement);
+    if (!parent) {
+      this.overlay.toast(this.strings.noOuterComponent);
+      return;
+    }
+    this.navStack.push(this.currentElement);
+    this.keyboardNav = true;
+    this.select(parent);
+  }
+
+  /** 1つ内側へ。戻れたらtrue */
+  private goInner(): boolean {
+    const child = this.innerCandidate();
+    if (!child) {
+      if (this.pinned) this.overlay.toast(this.strings.noInnerElement);
+      return false;
+    }
+    // 履歴から戻るときは、その位置より後ろ (消えた要素を含む) を捨てる
+    const at = this.navStack.lastIndexOf(child);
+    if (at >= 0) this.navStack.length = at;
+    this.keyboardNav = true;
+    this.select(child);
+    return true;
+  }
+
+  /** 固定を外す。選択はその場に残し、マウスを大きく動かしたらホバーの追従に戻る */
+  private unpin(): void {
+    if (!this.pinned) return;
+    this.pinned = false;
+    this.keyboardNav = true;
+    if (this.currentElement) this.resyncSelected();
   }
 
   private onPointerMove = (event: PointerEvent) => {
     if (this.overlay.containsTarget(event.target)) return;
+    // 固定中は選び直さない (バッジのボタンまでマウスを動かせるように)
+    if (this.pinned) return;
     // キーボードで親子選択中は、マウスの微動 (16px 未満) でホバー追従に戻さない
     if (this.keyboardNav) {
       const distance = Math.hypot(
@@ -349,10 +427,15 @@ export class Inspector {
    * (ここをホバー時の情報で済ませると、⌘Click が古い値の要素として動く誤答になる)。
    */
   private resyncToPointer(x: number, y: number) {
+    const element = this.elementAt(x, y);
+    if (element) this.select(element);
+  }
+
+  /** 座標の下の最も内側の要素。オーバーレイ自身なら null */
+  private elementAt(x: number, y: number): Element | null {
     const hit = document.elementFromPoint(x, y);
-    if (!hit) return;
-    if (this.overlay.containsTarget(hit)) return;
-    this.select(drillToInnermost(hit, x, y));
+    if (!hit || this.overlay.containsTarget(hit)) return null;
+    return drillToInnermost(hit, x, y);
   }
 
   private onIntercept = (event: Event) => {
@@ -363,6 +446,20 @@ export class Inspector {
     // 通常クリックはページ誤操作の抑止だけ (デザイン検査に専念)。
     if (event.type !== 'click') return;
     const me = event as MouseEvent;
+    // 通常のクリックは選択の固定。固定中に同じ要素を押したら外し、別の要素なら移す。
+    // 判定は描き直しより先に済ませる (固定の有無でバッジの中身が変わるので、1回で描く)
+    if (!me.altKey) {
+      const hit = this.elementAt(me.clientX, me.clientY);
+      if (hit) {
+        this.lastPointer = { x: me.clientX, y: me.clientY };
+        this.navStack = [];
+        if (this.pinned && hit === this.currentElement) {
+          this.unpin();
+          return;
+        }
+        this.pinned = true;
+      }
+    }
     // **押した瞬間の座標から対象を引き直す。** hover 時の情報をそのまま使うと、
     // スクロール後 / 選択要素が DOM から消えた後に「別要素のソース」を開く誤答になる。
     // 同一要素でも必ず再計測する (ホバー中のスタイル書き換えを拾う — resync の docstring 参照)
@@ -378,7 +475,6 @@ export class Inspector {
       } else {
         this.overlay.toast(this.strings.jumpUnresolved);
       }
-      return;
     }
   };
 
@@ -390,6 +486,8 @@ export class Inspector {
     if (!this.enabled) this.enable();
     this.keyboardNav = false;
     this.navStack = [];
+    // 要素を指定して始めたので固定する (マウスを動かすと別の要素に移ってしまうため)
+    this.pinned = true;
     this.select(element);
   }
 
@@ -401,6 +499,11 @@ export class Inspector {
   onEscape(): boolean {
     if (this.overlay.isChainPanelOpen()) {
       this.overlay.hideChainPanel();
+      return true;
+    }
+    // 固定中は、まず固定だけを外す (一度のEscでモードごと終わらせない)
+    if (this.pinned) {
+      this.unpin();
       return true;
     }
     if (this.enabled) {
@@ -433,27 +536,15 @@ export class Inspector {
       if (!this.currentElement) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      const parent = resolveOuterElement(this.currentElement, getParentComponentElement);
-      if (parent) {
-        this.navStack.push(this.currentElement);
-        this.keyboardNav = true;
-        this.select(parent);
-      } else {
-        this.overlay.toast(this.strings.noOuterComponent);
-      }
+      this.goOuter();
       return;
     }
-    // ↓: 遡った履歴が無ければページに返す (常に奪うとキースクロールが死ぬ)。
-    // DOM から消えた要素は履歴として無効なので**まとめて捨ててから**判定する
-    // (先頭 1 件だけ pop して返すと、履歴を消費したのにページへ流れてスクロールが走り、
-    // onViewportChange が残りの履歴ごと選択を消す — 1 押下で状態が丸ごと飛ぶ)
-    let child = this.navStack.pop();
-    while (child && !child.isConnected) child = this.navStack.pop();
-    if (!child) return;
+    // ↓: 戻る先が無ければページに返す (常に奪うとキースクロールが死ぬ)。
+    // 固定中は履歴が無くても子要素へ降りられる (innerCandidate)
+    if (!this.innerCandidate()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    this.keyboardNav = true;
-    this.select(child);
+    this.goInner();
   };
 
   /**
@@ -465,6 +556,12 @@ export class Inspector {
    * 出さないので再同期の機会が無く、タイミング依存ではなく決定論的な誤答だった。
    */
   private onViewportChange = () => {
+    // 固定中は選択を捨てず、動いた位置に枠とバッジを合わせ直す
+    if (this.pinned && this.currentElement) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = requestAnimationFrame(() => this.resyncSelected());
+      return;
+    }
     this.overlay.hideHighlight();
     // 選択を捨てるので監視も畳む (対象を持たない監視が残ると、以後の変化で
     // 誰も選んでいないのにコールバックが走る)

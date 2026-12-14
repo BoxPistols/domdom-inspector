@@ -39,7 +39,7 @@
     "message": "ショートカットを変更…"
   },
   "inspectOn": {
-    "message": "インスペクト ON — ホバーで検査、Esc で終了。Alt+クリック: 描画元を見る / ↑↓: 親子移動"
+    "message": "インスペクト ON — ホバーで検査、クリックで固定、Escで終了。Alt+クリック: 描画元を見る / ↑↓: 範囲を広げる・狭める"
   },
   "inspectOnSafe": {
     "message": "インスペクト ON — React の本番ビルド: コンポーネント名は出ませんが、デザイン値とトークン照合は動きます。Esc で終了"
@@ -52,6 +52,24 @@
   },
   "noOuterComponent": {
     "message": "これ以上外側の要素はありません"
+  },
+  "navHint": {
+    "message": "クリックで固定 · ↑↓で範囲を広げる・狭める"
+  },
+  "navPinnedHint": {
+    "message": "固定中 · ↑↓キーでも動かせます · もう一度クリックかEscで解除"
+  },
+  "navOuter": {
+    "message": "↑ 広げる(外側)"
+  },
+  "navInner": {
+    "message": "↓ 狭める(内側)"
+  },
+  "navUnpin": {
+    "message": "固定を外す"
+  },
+  "noInnerElement": {
+    "message": "これ以上内側の要素はありません"
   },
   "jumpUnresolved": {
     "message": "カーソルの下に検査できる要素がありません。"

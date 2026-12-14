@@ -39,7 +39,7 @@
     "message": "Change the shortcut…"
   },
   "inspectOn": {
-    "message": "Inspect ON — hover to inspect, Esc to exit. Alt+Click: what rendered this / ↑↓: parent/child"
+    "message": "Inspect ON — hover to inspect, click to pin, Esc to exit. Alt+Click: what rendered this / ↑↓: widen or narrow"
   },
   "inspectOnSafe": {
     "message": "Inspect ON — React production build: component names are not available, but design values and token matching work. Esc to exit"
@@ -52,6 +52,24 @@
   },
   "noOuterComponent": {
     "message": "No further outer element"
+  },
+  "navHint": {
+    "message": "Click to pin · ↑↓ to widen or narrow"
+  },
+  "navPinnedHint": {
+    "message": "Pinned · ↑↓ keys work too · click it again or press Esc to unpin"
+  },
+  "navOuter": {
+    "message": "↑ Wider (parent)"
+  },
+  "navInner": {
+    "message": "↓ Narrower (child)"
+  },
+  "navUnpin": {
+    "message": "Unpin"
+  },
+  "noInnerElement": {
+    "message": "No further inner element"
   },
   "jumpUnresolved": {
     "message": "Nothing to inspect under the pointer."

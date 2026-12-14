@@ -116,6 +116,15 @@ export interface UiStrings {
   inspectOnNoReact: string;
   inspectOff: string;
   noOuterComponent: string;
+  /** バッジ最下行の操作の案内 (固定していないとき) */
+  navHint: string;
+  /** 固定中の案内 */
+  navPinnedHint: string;
+  /** 固定中のボタン: 1つ外側へ / 1つ内側へ / 固定を外す */
+  navOuter: string;
+  navInner: string;
+  navUnpin: string;
+  noInnerElement: string;
   jumpUnresolved: string;
   sourceUnavailable: string;
   prodSafeMode: string;
@@ -153,7 +162,7 @@ export const DEFAULT_STRINGS: UiStrings = {
   // 「Alt+Click: rendered-by tree」(ハンドラ不在) を案内しており、画面の指示どおり操作しても
   // 無反応になっていた (Alt+Click は preventDefault されるためページ本来の動作も潰れていた)
   inspectOn:
-    'Inspect ON — hover to inspect, Esc to exit. Alt+Click: what rendered this / ↑↓: parent/child',
+    'Inspect ON — hover to inspect, click to pin, Esc to exit. Alt+Click: what rendered this / ↑↓: widen or narrow',
   // 「名前のみ」は嘘だった: production でもデザイン値・CSS 変数名・トークン照合・野良値警告は
   // すべて出る。出ないのは「自作コンポーネント名」と「ソースジャンプ」だけ
   inspectOnSafe:
@@ -163,6 +172,12 @@ export const DEFAULT_STRINGS: UiStrings = {
     'Inspect ON — no React on this page. Design values, CSS variable names and grid checks work. Esc to exit',
   inspectOff: 'Inspect OFF',
   noOuterComponent: 'No further outer element',
+  navHint: 'Click to pin · ↑↓ to widen or narrow',
+  navPinnedHint: 'Pinned · ↑↓ keys work too · click it again or press Esc to unpin',
+  navOuter: '↑ Wider (parent)',
+  navInner: '↓ Narrower (child)',
+  navUnpin: 'Unpin',
+  noInnerElement: 'No further inner element',
   jumpUnresolved:
     'Nothing to inspect under the pointer.',
   sourceUnavailable: 'source unavailable',

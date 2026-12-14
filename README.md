@@ -18,7 +18,7 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 - **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens
 - Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
 - Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
-- **Parent/child navigation** — `↑` moves to the parent element, `↓` back to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
+- **Parent/child navigation** — click to pin the selection, then use the badge buttons (or `↑` / `↓`) to widen it to the parent or narrow it to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
 - Works anywhere — React apps (dev or production build) and non-React pages alike. On React development builds, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
 - **Bilingual** — English / Japanese UI, switches with the browser locale
 
@@ -83,8 +83,9 @@ pnpm e2e        # popup スモーク (playwright、要 pnpm build)
 
 - `Alt+Shift+I` — インスペクトモード切替(popupの「使い方」内の「ショートカットを変更…」から `chrome://extensions/shortcuts` で再割当可能)
 - `Alt+Click` — その要素を描画したコンポーネントの一覧を表示
-- `↑` / `↓` — 親子要素へ選択移動
-- `Esc` — インスペクトモード解除
+- クリック — 選択を固定する。バッジに範囲を広げる(外側)・狭める(内側)・固定を外すボタンが出る。もう一度クリックで解除
+- `↑` / `↓` — 範囲を外側へ広げる / 内側へ狭める(固定していなくても使える)
+- `Esc` — 固定を解除。固定していなければインスペクトモード解除
 
 popup のショートカット表示は `chrome.commands.getAll()` の実バインドを OS 表記で出す(Mac は ⌥⇧I)。
 

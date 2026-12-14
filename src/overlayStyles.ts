@@ -119,6 +119,24 @@ export const OVERLAY_CSS = `
         line-height: 1;
       }
       .inspect-pill button:hover { opacity: 1; }
+      /* 範囲の操作。固定中もクリックを受けるのはボタンだけにする。バッジ全体が受けると、
+         その下にあるページの要素をクリック (固定の移動) や右クリックできなくなる */
+      .badge.pinned { border-color: #60a5fa; }
+      .badge.pinned .nav button { pointer-events: auto; }
+      .badge .nav {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+        margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.14);
+      }
+      .badge .nav .hint { opacity: 0.8; font-size: 12px; }
+      .badge .nav button {
+        all: unset; box-sizing: border-box; cursor: pointer;
+        min-height: 44px; min-width: 44px; padding: 0 12px;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid rgba(255,255,255,0.28); border-radius: 6px;
+        background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; font-weight: 600;
+      }
+      .badge .nav button:hover { background: rgba(255,255,255,0.18); }
+      .badge .nav button:disabled { cursor: default; opacity: 0.4; background: transparent; }
       /* a11y: キーボード操作時のフォーカスリング (全ボタン共通) */
       button:focus-visible {
         outline: 2px solid #60a5fa;

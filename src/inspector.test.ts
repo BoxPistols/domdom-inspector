@@ -9,7 +9,7 @@ import {
   liveResyncDelay,
   resolveOuterElement,
 } from './inspector';
-import type { Overlay } from './overlay';
+import type { BadgeNavHandlers, BadgeNavState, Overlay } from './overlay';
 import { DEFAULT_STRINGS, type InspectInfo } from './types';
 
 /**
@@ -26,6 +26,9 @@ function stubOverlay() {
     hidden: 0,
     /** containsTarget が true を返す相手 (オーバーレイ自身の上での操作を作る) */
     overlayOwns: null as EventTarget | null,
+    /** show() に渡された範囲の操作の状態 (固定中か / 内側へ行けるか) */
+    navStates: [] as (BadgeNavState | undefined)[],
+    nav: null as BadgeNavHandlers | null,
   };
   const overlay = {
     containsTarget: (target: EventTarget | null) =>
@@ -39,7 +42,13 @@ function stubOverlay() {
     showModePill: () => calls.pills.push('show'),
     hideModePill: () => calls.pills.push('hide'),
     showChainPanel: (info: InspectInfo) => calls.chainPanels.push(info),
-    show: (element: Element) => calls.shown.push(element),
+    show: (element: Element, _info: InspectInfo, nav?: BadgeNavState) => {
+      calls.shown.push(element);
+      calls.navStates.push(nav);
+    },
+    setNavHandlers: (h: BadgeNavHandlers) => {
+      calls.nav = h;
+    },
     hideHighlight: () => {
       calls.hidden += 1;
     },
@@ -71,7 +80,8 @@ function stubHook(devMode: boolean, hasReact = false): HookState {
 const created: Inspector[] = [];
 
 afterEach(() => {
-  for (const inspector of created.splice(0)) inspector.onEscape();
+  // 固定中の1回目のEscは固定だけを外すので、OFFになるまで押す
+  for (const inspector of created.splice(0)) for (let i = 0; i < 3 && inspector.onEscape(); i += 1);
 });
 
 function make(devMode = true, hasReact = false, options: InspectorOptions = {}) {
@@ -668,7 +678,8 @@ describe('選択中の要素の live 追従 (issue #19)', () => {
     document.body.append(target);
 
     inspector.inspectAt(target);
-    inspector.onEscape();
+    // inspectAt は固定するので、1回目のEscは固定を外すだけ。ここではモードを確実に切る
+    inspector.disableOnly();
     const before = calls.shown.length;
 
     target.style.color = 'rgb(0, 255, 0)';
@@ -732,5 +743,120 @@ describe('オーバーレイ上のキー操作を奪わない', () => {
     const ev = new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true, bubbles: true });
     window.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(true);
+  });
+});
+
+describe('クリックで固定し、ボタンでも範囲を変えられる', () => {
+  beforeEach(() => {
+    document.body.replaceChildren();
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+  function under(el: Element | null) {
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => el });
+  }
+  const flushFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+  it('クリックで固定し、固定中はマウスを動かしても選び直さない', async () => {
+    const { inspector, calls } = make();
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    document.body.append(a, b);
+    inspector.toggle();
+    under(a);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 5, clientY: 5 }));
+    expect(inspector.isPinned()).toBe(true);
+    expect(calls.navStates.at(-1)?.pinned).toBe(true);
+
+    under(b);
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 300 }));
+    await flushFrame();
+    expect(calls.shown.at(-1)).toBe(a);
+  });
+
+  it('固定中に同じ要素をクリックすると外れ、別の要素なら固定が移る', () => {
+    const { inspector, calls } = make();
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    document.body.append(a, b);
+    inspector.toggle();
+    under(a);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    under(b);
+    b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(inspector.isPinned()).toBe(true);
+    expect(calls.shown.at(-1)).toBe(b);
+    b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(inspector.isPinned()).toBe(false);
+    expect(calls.navStates.at(-1)?.pinned).toBe(false);
+  });
+
+  it('固定していないときも案内を出せるよう、show() に状態を渡す', () => {
+    const { inspector, calls } = make();
+    const a = document.createElement('div');
+    document.body.append(a);
+    inspector.toggle();
+    under(a);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+    expect(calls.navStates.at(-1)).toEqual({ pinned: false, canInner: false });
+  });
+
+  it('ボタンで外側へ広げ、内側へ狭められる (履歴が無くても固定中は子へ降りる)', () => {
+    const { inspector, calls } = make();
+    const outer = document.createElement('section');
+    const mid = document.createElement('div');
+    const inner = document.createElement('span');
+    mid.append(inner);
+    outer.append(mid);
+    document.body.append(outer);
+    inspector.inspectAt(mid); // 右クリックからの開始も固定する
+    expect(inspector.isPinned()).toBe(true);
+    expect(calls.navStates.at(-1)?.canInner).toBe(true);
+
+    calls.nav!.outer();
+    expect(calls.shown.at(-1)).toBe(outer);
+    calls.nav!.inner(); // 履歴に戻る
+    expect(calls.shown.at(-1)).toBe(mid);
+    calls.nav!.inner(); // 履歴は尽きたので子へ降りる
+    expect(calls.shown.at(-1)).toBe(inner);
+    expect(calls.navStates.at(-1)?.canInner).toBe(false);
+    calls.nav!.inner();
+    expect(calls.toasts).toContain(DEFAULT_STRINGS.noInnerElement);
+    expect(inspector.isPinned()).toBe(true);
+  });
+
+  it('固定中のEscは固定だけを外し、次のEscでモードを終える', () => {
+    const { inspector } = make();
+    const a = document.createElement('div');
+    document.body.append(a);
+    inspector.inspectAt(a);
+    expect(inspector.onEscape()).toBe(true);
+    expect(inspector.isPinned()).toBe(false);
+    expect(inspector.isEnabled()).toBe(true);
+    expect(inspector.onEscape()).toBe(true);
+    expect(inspector.isEnabled()).toBe(false);
+  });
+
+  it('固定中のスクロールでは選択を捨てず、位置を合わせ直す', async () => {
+    const { inspector, calls } = make();
+    const a = document.createElement('div');
+    document.body.append(a);
+    inspector.inspectAt(a);
+    const before = calls.shown.length;
+    window.dispatchEvent(new Event('scroll'));
+    await flushFrame();
+    expect(calls.shown.length).toBe(before + 1);
+    expect(calls.shown.at(-1)).toBe(a);
+  });
+
+  it('ボタンの固定解除は選択を残す', () => {
+    const { inspector, calls } = make();
+    const a = document.createElement('div');
+    document.body.append(a);
+    inspector.inspectAt(a);
+    calls.nav!.unpin();
+    expect(inspector.isPinned()).toBe(false);
+    expect(calls.shown.at(-1)).toBe(a);
   });
 });
