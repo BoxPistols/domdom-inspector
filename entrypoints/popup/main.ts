@@ -53,7 +53,9 @@ function applyI18n() {
 }
 
 /** 状態の文言。記号は色に頼らず状態を区別するためのもの (●使える / ○確認が要る / –不可) */
+let lastStatus: [mark: '●' | '○' | '–', key: MsgKey, reason: string] | null = null;
 function setStatus(mark: '●' | '○' | '–', key: MsgKey, reason = '') {
+  lastStatus = [mark, key, reason];
   statusEl.dataset.mark = mark;
   statusEl.textContent = msg(key).replace('{reason}', reason);
 }
@@ -248,8 +250,9 @@ for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="lan
     const value = radio.value;
     uiLang = isUiLang(value) ? value : 'auto';
     langChanged = true;
+    // 文言だけを描き直す。detect() をやり直すと、その間は主ボタンが押しても動かなくなる
     applyI18n();
-    void detect();
+    if (lastStatus) setStatus(...lastStatus);
     if (siteTabId !== null) sendLang(siteTabId);
   });
 }
@@ -260,10 +263,15 @@ async function restoreLang() {
   const res = (await browser.tabs
     .sendMessage(siteTabId, { type: 'get-lang' }, { frameId: 0 })
     .catch(() => null)) as { lang?: unknown } | null;
+  // 問い合わせの間に利用者が選んでいたら、そちらを優先してタブへ送る
+  if (langChanged) {
+    sendLang(siteTabId);
+    return;
+  }
   if (!isUiLang(res?.lang)) return;
   uiLang = res.lang;
   applyI18n();
-  await detect();
+  if (lastStatus) setStatus(...lastStatus);
 }
 
 // 詳しい説明はREADMEに置く。表示中の言語のREADMEを開く

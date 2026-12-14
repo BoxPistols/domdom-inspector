@@ -129,7 +129,7 @@ export default defineContentScript({
           override = parseOverride(message);
           pushStrings();
         }
-        if (message?.type === 'get-lang') {
+        if (message?.type === 'get-lang' && sender.id === browser.runtime.id && !sender.tab) {
           sendResponse({ lang: override?.lang ?? null });
         }
         if (message?.type === 'toggle-inspect') {

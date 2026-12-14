@@ -279,5 +279,16 @@ test('表示言語を切り替えると、popupとそのタブのオーバーレ
     await expect.poll(overlayText, { timeout: 3000 }).toContain(offToast);
     await off.close();
   }
+
+  // 検査中に言語を変えると、出ているピルもその場で描き直す
+  const on = await openPopupFor(tab);
+  await on.locator('input[name="lang"][value="en"]').click();
+  await on.locator('#inspect').click();
+  await expect.poll(overlayText, { timeout: 3000 }).toContain('Esc to exit');
+  await on.close();
+  const mid = await openPopupFor(tab);
+  await mid.locator('input[name="lang"][value="ja"]').click();
+  await expect.poll(overlayText, { timeout: 3000 }).toContain('インスペクト中');
+  await mid.close();
   await page.close();
 });

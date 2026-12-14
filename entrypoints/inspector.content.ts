@@ -216,7 +216,10 @@ export default defineContentScript({
       if (event.source !== window) return;
       const data = event.data;
       if (!data || data.source !== BRIDGE_SOURCE) return;
-      if (data.type === 'i18n' && data.payload) Object.assign(strings, data.payload);
+      if (data.type === 'i18n' && data.payload) {
+        Object.assign(strings, data.payload);
+        inspector.refreshStrings();
+      }
       // **'tokens' (辞書注入) は受けない** — 上の宣言部のコメントと issue #16 を参照。
       if (data.type === 'toggle') {
         inspector.toggle();
