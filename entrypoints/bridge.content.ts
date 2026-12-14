@@ -72,9 +72,13 @@ export default defineContentScript({
     // 辞書を注入して「一致」表示を偽装できる**。MAIN world 側の 'tokens' 受信も閉じた
     // (e2e はテスト用の経路ではなく、実供給元と同じ MUI テーマ自動検出で照合を検証する)。
 
+    // popupで表示言語を一時的に変えたときの文言。保存せず、このタブを読み込み直すと消える。
+    // MAIN worldが後から 'ready' を送ってきたとき (注入の直後) にも同じ文言を渡すため覚えておく
+    let override: { lang: string; strings: UiStrings } | null = null;
+
     // UiStrings の各キーを _locales から解決 (欠落時は英語既定にフォールバック)
     const pushStrings = () => {
-      const resolved = safe(() => {
+      const resolved = override?.strings ?? safe(() => {
         const out = {} as UiStrings;
         for (const key of Object.keys(DEFAULT_STRINGS) as (keyof UiStrings)[]) {
           out[key] = browser.i18n.getMessage(key) || DEFAULT_STRINGS[key];
@@ -119,7 +123,15 @@ export default defineContentScript({
 
     pushStrings();
     safe(() =>
-      browser.runtime.onMessage.addListener((message) => {
+      browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        // 表示言語の切り替えはpopupからだけ受ける (送り元が拡張のページであること)
+        if (message?.type === 'set-lang' && sender.id === browser.runtime.id && !sender.tab) {
+          override = parseOverride(message);
+          pushStrings();
+        }
+        if (message?.type === 'get-lang' && sender.id === browser.runtime.id && !sender.tab) {
+          sendResponse({ lang: override?.lang ?? null });
+        }
         if (message?.type === 'toggle-inspect') {
           window.postMessage({ source: BRIDGE_SOURCE, type: 'toggle' }, '*');
         }
@@ -144,3 +156,22 @@ export default defineContentScript({
     );
   },
 });
+
+/**
+ * popupから届いた表示言語の指定を確かめる。null は「Chromeの言語に戻す」。
+ * 文言はDEFAULT_STRINGSの全キーが文字列でそろっているときだけ受け取る
+ */
+function parseOverride(message: { lang?: unknown; strings?: unknown }): {
+  lang: string;
+  strings: UiStrings;
+} | null {
+  const { lang, strings } = message;
+  if (typeof lang !== 'string' || !strings || typeof strings !== 'object') return null;
+  const src = strings as Record<string, unknown>;
+  const out = {} as UiStrings;
+  for (const key of Object.keys(DEFAULT_STRINGS) as (keyof UiStrings)[]) {
+    if (typeof src[key] !== 'string') return null;
+    out[key] = src[key];
+  }
+  return { lang, strings: out };
+}

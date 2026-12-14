@@ -212,6 +212,17 @@ export class Inspector {
     this.options.onStateChange?.(true);
   }
 
+  /** 文言が差し替わったとき (popupで表示言語を変えたとき)、出ているピルとバッジを描き直す */
+  refreshStrings() {
+    if (!this.enabled) return;
+    if (this.options.announce !== false) {
+      this.overlay.showModePill(this.strings.inspectPill, this.strings.inspectPillClose, () =>
+        this.disable(),
+      );
+    }
+    this.resyncSelected();
+  }
+
   private disable() {
     this.enabled = false;
     // **pointermove が積んだ未実行の rAF を必ず捨てる。** 捨てないと hideAll() の後に

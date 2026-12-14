@@ -149,14 +149,34 @@
       summary::before { content: "+"; }
       details[open] summary::before { content: "−"; }
       summary::-webkit-details-marker { display: none; }
-      .help { font-size: 12px; line-height: 1.7; color: var(--text); }
-      .help p { margin: 8px 0; }
-      .help table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-      .help td { padding: 4px 8px 4px 0; vertical-align: top; border-top: 1px solid var(--border); }
-      .help td:first-child { white-space: nowrap; font-weight: 700; }
-      .help code {
-        background: var(--surface-2); padding: 1px 4px; border-radius: 4px; color: var(--text);
+      .help { font-size: 12px; line-height: 1.6; color: var(--text); }
+      .help h2 { margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+      .legend-list {
+        display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0;
+        list-style: none; font-weight: 700;
       }
+      /* 操作の一覧: キーを左にそろえ、説明を右に流す */
+      .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin: 0; align-items: baseline; }
+      .keys dt { white-space: nowrap; }
+      .keys dd { margin: 0; }
+      .links { display: flex; flex-wrap: wrap; column-gap: 16px; margin-top: 4px; }
+
+      /* 表示言語。選択中は背景と文字の太さの両方で示す (色だけに頼らない) */
+      .lang {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border);
+      }
+      .lang-label { font-size: 12px; color: var(--muted); }
+      .seg { display: flex; border: 1px solid var(--border-input); border-radius: 8px; overflow: hidden; }
+      .seg label {
+        position: relative; min-height: 44px; min-width: 56px; padding: 0 10px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer;
+      }
+      .seg label + label { border-left: 1px solid var(--border); }
+      .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+      .seg label:has(input:checked) { background: var(--surface-2); color: var(--text); font-weight: 700; }
+      .seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
       .legend { font-weight: 700; }
       .lg-mui { color: var(--lg-mui); }
       .lg-custom { color: var(--lg-custom); }
@@ -203,64 +223,61 @@
       <summary data-i18n="helpSummary">How to use</summary>
 
       <!--
-        ヘルプ本文だけは _locales ではなくHTMLに英/日を直書きし data-help で出し分ける。
-        色凡例のspan・表・codeなど内部マークアップが多く、messages.json に載せると
-        保守しにくいため。ラベル類は data-i18n + _locales に統一する。
+        使い方だけは _locales ではなくHTMLに英/日を直書きし data-help で出し分ける。
+        凡例の記号・キーキャップなど内部マークアップが多く、messages.json に載せると
+        保守しにくいため。長い説明はREADMEに置き、ここは操作の一覧と凡例だけにする
       -->
       <div class="help" data-help="en">
-        <p><b>Start</b>: press "Inspect this page" or its keyboard shortcut. No permission prompt
-        is needed. On localhost, and on every site once "Allow on all sites" is on, you can also
-        right-click an element and pick "Inspect this element".</p>
-        <p><b>Hover</b>: an outline and badge appear. Outline color is
-        <span class="legend lg-mui"><i class="lgd circle"></i>blue = MUI</span> /
-        <span class="legend lg-custom"><i class="lgd square"></i>green = your code</span> /
-        <span class="legend lg-third"><i class="lgd diamond"></i>gray = other libraries or plain DOM</span>.
-        The badge shows the design values of the element — color, background, spacing,
-        border-radius, typography. Where a value comes from a CSS custom property, the
-        <b>declared variable name</b> is shown instead of the raw value.</p>
-        <table>
-          <tr><td>Click</td><td>pin the selection. The badge then shows buttons to widen it (parent) or narrow it (child). Click it again to unpin</td></tr>
-          <tr><td>↑ / ↓</td><td>widen to the parent / narrow to the child, with or without pinning</td></tr>
-          <tr><td>Alt+Click</td><td>list the components that rendered it</td></tr>
-          <tr><td>Esc</td><td>unpin; press again to exit mode</td></tr>
-        </table>
-        <p><b>Design tokens</b>: no setup. On a page built with MUI, the theme is read from its
-        <code>ThemeProvider</code> automatically — matched values show the token name, and values
-        that miss are flagged with the nearest token. On pages without a theme you still get the
-        declared CSS variable names and the rogue-value warnings for off-grid spacing.</p>
-        <p><b>Works anywhere</b>: React apps (dev or production build) and non-React pages
-        alike. Component names appear on React development builds; design measurement never needs React.</p>
-        <p><b>What it can read</b>: colors, spacing, radius, font sizes, CSS variable names and
-        matches against the MUI theme work on production sites too. Component names and source
-        locations are read only on React development builds. On production builds only MUI is told
-        apart (blue); everything else, your own components included, shows as gray.</p>
-        <p><b>What it cannot tell apart</b>: whether a value was written through the theme or typed
-        in directly, and whether it came from sx, styled or an inline style. They all end up as the
-        same value on screen.</p>
-        <p><b>Note</b>: values are measured while the pointer is over the element, so
-        <code>:hover</code> styles are included — on buttons and links you are seeing the
-        hover-state values, which may differ from the resting state.</p>
+        <h2>Outline color</h2>
+        <ul class="legend-list">
+          <li class="lg-mui"><i class="lgd circle"></i>MUI</li>
+          <li class="lg-custom"><i class="lgd square"></i>Your code</li>
+          <li class="lg-third"><i class="lgd diamond"></i>Other / plain DOM</li>
+        </ul>
+        <h2>Controls</h2>
+        <dl class="keys">
+          <dt><kbd>Click</kbd></dt><dd>Pin the selection and show the range buttons</dd>
+          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Widen to the parent / narrow to the child</dd>
+          <dt><kbd>Alt</kbd>+<kbd>Click</kbd></dt><dd>List the components that rendered it</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Unpin; press again to exit</dd>
+        </dl>
       </div>
 
       <div class="help" data-help="ja" hidden>
-        <p><b>始め方</b>: 「このページを検査」かショートカットを押します。許可の確認はありません。localhostと、「すべてのサイトで使う」をオンにしたときは、要素を右クリックして「この要素を検査」からも始められます。</p>
-        <p><b>ホバー</b>: 要素に枠とバッジが出ます。枠の色は<span class="legend lg-mui"><i class="lgd circle"></i>青 = MUI</span> / <span class="legend lg-custom"><i class="lgd square"></i>緑 = 自作</span> / <span class="legend lg-third"><i class="lgd diamond"></i>グレー = その他ライブラリ / 素のDOM</span>。バッジには要素のデザイン値(色・背景・余白・角丸・タイポグラフィ)が表示されます。値がCSSカスタムプロパティ由来なら、生値ではなく<b>宣言された変数名</b>が出ます。</p>
-        <table>
-          <tr><td>クリック</td><td>選択を固定します。バッジに範囲を広げる(外側)・狭める(内側)ボタンが出ます。もう一度クリックで解除</td></tr>
-          <tr><td>↑ / ↓</td><td>範囲を外側へ広げる / 内側へ狭める(固定していなくても使えます)</td></tr>
-          <tr><td>Alt+クリック</td><td>その要素を描画したコンポーネントの一覧</td></tr>
-          <tr><td>Esc</td><td>固定を解除。もう一度押すとモード解除</td></tr>
-        </table>
-        <p><b>デザイントークン</b>: 設定は不要です。MUIで作られたページなら<code>ThemeProvider</code>のテーマを自動で読み取り、一致した値にはトークン名、外れた値には最近傍トークン付きの野良値警告が出ます。テーマが無いページでも、宣言されたCSS変数名と、グリッド外の余白に対する野良値警告は表示されます。</p>
-        <p><b>どこでも動作</b>: Reactアプリ(開発・本番ビルドとも)でも、Reactを使わないページでも動きます。Reactの開発ビルドならコンポーネント名も表示されます(デザイン計測自体はReact不要)。</p>
-        <p><b>読めるもの</b>: 色・余白・角丸・文字サイズ、CSS変数名、MUIのテーマとの一致は、本番のサイトでも読めます。コンポーネント名とファイルの位置は、Reactの開発ビルドのときだけ読めます。本番ではMUIだけを青で見分け、自作のコンポーネントを含むそれ以外はグレーで出ます。</p>
-        <p><b>見分けられないもの</b>: 値をテーマ経由で書いたか同じ値を直接書いたか、sx・styled・インラインstyleのどれで書いたかは見分けられません。どれも画面に出る値が同じになるためです。</p>
-        <p><b>注意</b>: 計測はカーソルを載せた状態で行うため <code>:hover</code>の宣言が効いた値になります。ボタンやリンクではホバー時の値であり、静止時と異なることがあります。</p>
+        <h2>枠の色</h2>
+        <ul class="legend-list">
+          <li class="lg-mui"><i class="lgd circle"></i>MUI</li>
+          <li class="lg-custom"><i class="lgd square"></i>自作</li>
+          <li class="lg-third"><i class="lgd diamond"></i>その他・素のDOM</li>
+        </ul>
+        <h2>操作</h2>
+        <dl class="keys">
+          <dt><kbd>クリック</kbd></dt><dd>選択を固定し、範囲のボタンを出す</dd>
+          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>範囲を外側へ広げる・内側へ狭める</dd>
+          <dt><kbd>Alt</kbd>+<kbd>クリック</kbd></dt><dd>描画元のコンポーネントの一覧</dd>
+          <dt><kbd>Esc</kbd></dt><dd>固定を解除。もう一度でモードを終了</dd>
+        </dl>
       </div>
-      <button id="configureShortcuts" class="link" data-i18n="btnConfigureShortcuts">
-        Change the shortcut…
-      </button>
+      <div class="links">
+        <button id="readme" class="link" data-i18n="btnReadme">Full guide (GitHub)</button>
+        <button id="configureShortcuts" class="link" data-i18n="btnConfigureShortcuts">
+          Change the shortcut…
+        </button>
+      </div>
     </details>
+
+    <!--
+      表示言語の切り替え。普段はChromeの言語に従う。確かめるために一時的に変えるもので、
+      選択はどこにも保存しない。そのタブのcontent scriptが覚え、タブを読み込み直すと戻る
+    -->
+    <div class="lang">
+      <span id="langLabel" class="lang-label" data-i18n="labelLanguage">Language</span>
+      <div class="seg" role="radiogroup" aria-labelledby="langLabel">
+        <label><input type="radio" name="lang" value="auto" checked /><span data-i18n="langAuto">Auto</span></label>
+        <label lang="ja"><input type="radio" name="lang" value="ja" />日本語</label>
+        <label lang="en"><input type="radio" name="lang" value="en" />English</label>
+      </div>
+    </div>
 
     <script type="module" src="./main.ts"></script>
   </body>
