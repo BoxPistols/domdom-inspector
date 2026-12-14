@@ -318,7 +318,9 @@ test('言語を選んだあとに読み込まれたiframeも、同じ言語で�
   const tab = { id: await lastTabId(), url: `${origin}/` };
 
   // 実行するChromeの言語と違う方を選ぶ (macOSの日本語環境でも、英語のCIでも差が出る)
-  const chromeIsJa = /[ぁ-ん]/.test((await (await openPopupFor(tab)).locator('#inspect').textContent()) ?? '');
+  const probe = await openPopupFor(tab);
+  const chromeIsJa = /[ぁ-ん]/.test((await probe.locator('#inspect').textContent()) ?? '');
+  await probe.close();
   const [lang, hint] = chromeIsJa ? ['en', 'Click to pin'] : ['ja', 'クリックで固定'];
   const popup = await openPopupFor(tab);
   await popup.locator(`input[name="lang"][value="${lang}"]`).click();
