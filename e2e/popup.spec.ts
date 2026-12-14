@@ -199,6 +199,30 @@ test('未許可のサイトでも主ボタンが押せ、このタブだけで�
   await page.close();
 });
 
+test('開始できなかったときは、Chromeの理由を出し、リロードを勧めない', async () => {
+  // テストのpopupはツールバーから開いていないのでactiveTabが無く、注入は必ず失敗する。
+  // 理由を捨てると、再読み込みで直るのかを利用者が判断できない (実際に誤った案内になった)
+  const origin = 'https://denied.example.test';
+  const page = await context.newPage();
+  await page.route(`${origin}/**`, (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><body>x</body>' }),
+  );
+  await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+
+  const popup = await openPopupFor({ id: await lastTabId(), url: `${origin}/` });
+  await expect(popup.locator('#inspect')).toBeEnabled();
+  await popup.locator('#inspect').click();
+  const status = popup.locator('#status');
+  await expect(status).toHaveAttribute('data-mark', '–');
+  // Chromeの英語の理由がそのまま入る (文言の言語はどちらでもよい)
+  await expect(status).toContainText(/Chrome(の理由| said): .*(permission|access)/i);
+  await expect(status).not.toContainText(/リロード|Reload/);
+  await expect(page.locator('domdom-inspector-overlay')).toHaveCount(0);
+
+  await popup.close();
+  await page.close();
+});
+
 test('使い方の本文は、ボタンの文言と同じ言語で出る', async () => {
   // ブラウザの表示言語 (getUILanguage) と、Chromeが選んだ文言の言語は食い違うことがある。
   // 使い方だけ別の言語で出ないことを、見えている文字から確かめる

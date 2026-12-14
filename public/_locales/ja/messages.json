@@ -27,7 +27,10 @@
     "message": "このタブはblob:のプレビューです。下の「すべてのサイトで使う」をオンにすると検査できます。"
   },
   "injectError": {
-    "message": "このページで開始できませんでした。リロードしてからもう一度お試しください。"
+    "message": "このページでは開始できませんでした。Chromeの理由: {reason}"
+  },
+  "injectBlockedByPolicy": {
+    "message": "このサイトでは、管理者のポリシーにより拡張機能が動かない設定になっています。"
   },
   "helpSummary": {
     "message": "使い方"

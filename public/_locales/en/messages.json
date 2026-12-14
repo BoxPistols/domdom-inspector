@@ -27,7 +27,10 @@
     "message": "This tab is a blob: preview. Turn on \"Allow on all sites\" below to inspect it."
   },
   "injectError": {
-    "message": "Couldn't start on this page. Reload it and try again."
+    "message": "Couldn't start on this page. Chrome said: {reason}"
+  },
+  "injectBlockedByPolicy": {
+    "message": "Your administrator's policy blocks extensions on this site."
   },
   "helpSummary": {
     "message": "How to use"

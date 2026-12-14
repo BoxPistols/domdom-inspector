@@ -337,7 +337,24 @@ export interface ColorMatch {
   nearest: string | null;
 }
 
-export function matchColor(dict: TokenDict, cssValue: string): ColorMatch | null {
+/** 色の使われ方。同じ値のトークンが複数あるとき、どの名前を出すかの手がかりにする */
+export type ColorRole = 'color' | 'bg';
+
+/**
+ * 役割に合わない名前ほど大きい値。白が`palette.background.paper`と
+ * `palette.primary.contrastText`の両方に一致するとき、背景には前者、文字には
+ * text系を出す。役割が分からなければ0で、辞書の並び順のまま先勝ちにする。
+ */
+function rolePenalty(name: string, role: ColorRole | undefined): number {
+  if (!role) return 0;
+  const background = /(^|\.)background\./.test(name);
+  const text = /(^|\.)text\./.test(name);
+  const contrast = /\.contrastText$/.test(name);
+  if (role === 'bg') return background ? 0 : text ? 3 : contrast ? 2 : 1;
+  return text ? 0 : contrast ? 1 : background ? 3 : 2;
+}
+
+export function matchColor(dict: TokenDict, cssValue: string, role?: ColorRole): ColorMatch | null {
   if (!dict.colors.length) return null;
   const c = parseColor(cssValue);
   if (!c) return null;
@@ -345,15 +362,25 @@ export function matchColor(dict: TokenDict, cssValue: string): ColorMatch | null
   if (c.a === 0) return null;
   let best: TokenColor | null = null;
   let bestD = Infinity;
+  // 一致の範囲に入ったものからは、役割に合う名前を優先する (距離はその次)
+  let hit: TokenColor | null = null;
+  let hitKey = Infinity;
   for (const t of dict.colors) {
     const d = colorDistance(c, t);
     if (d < bestD) {
       bestD = d;
       best = t;
     }
+    if (d <= COLOR_HIT) {
+      const key = rolePenalty(t.name, role) * (COLOR_HIT + 1) + d;
+      if (key < hitKey) {
+        hitKey = key;
+        hit = t;
+      }
+    }
   }
   if (!best) return null;
-  if (bestD <= COLOR_HIT) return { hit: best.name, nearest: null };
+  if (hit) return { hit: hit.name, nearest: null };
   return { hit: null, nearest: bestD <= COLOR_NEAR ? best.name : null };
 }
 
@@ -414,7 +441,7 @@ export type ChipToken =
  */
 export function annotateProp(prop: DesignProp, dict: TokenDict): ChipToken {
   if (COLOR_LABELS.has(prop.label)) {
-    const m = matchColor(dict, prop.value);
+    const m = matchColor(dict, prop.value, prop.label === 'bg' ? 'bg' : 'color');
     if (!m) return null;
     return m.hit ? { kind: 'hit', names: [m.hit] } : { kind: 'miss', nearest: m.nearest };
   }
