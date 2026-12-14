@@ -131,7 +131,8 @@ export default defineContentScript({
       try {
         const theme = findMuiTheme(hookState.roots) ?? findMuiThemeFromDom();
         if (!theme) return;
-        dict = parseMuiTheme(theme);
+        const rootStyle = getComputedStyle(document.documentElement);
+        dict = parseMuiTheme(theme, (name) => rootStyle.getPropertyValue(name));
       } catch {
         // 壊れた Fiber / getter が throw するテーマでも抽出を恒久停止させない
         return;
