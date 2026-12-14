@@ -126,3 +126,27 @@ export const OVERLAY_CSS = `
         opacity: 1;
       }
     `;
+
+let sheet: CSSStyleSheet | null = null;
+
+/**
+ * shadow rootにoverlayのCSSを当てる。`<style>`要素はページのCSPの`style-src`
+ * (nonceやハッシュの指定)に止められ、検査は始まっているのに何も見えなくなる。
+ * Constructable StylesheetsはCSPの対象外なので先に使い、無い環境だけ`<style>`に戻す。
+ */
+export function applyOverlayCss(root: ShadowRoot): void {
+  try {
+    if (!sheet) {
+      const s = new CSSStyleSheet();
+      s.replaceSync(OVERLAY_CSS);
+      sheet = s;
+    }
+    root.adoptedStyleSheets = [sheet];
+    return;
+  } catch {
+    // Constructable Stylesheetsが使えない環境
+  }
+  const style = document.createElement('style');
+  style.textContent = OVERLAY_CSS;
+  root.appendChild(style);
+}

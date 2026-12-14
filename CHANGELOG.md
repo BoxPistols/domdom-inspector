@@ -11,6 +11,10 @@ CWS は同一バージョンの再アップロードを拒否するため、公�
 
 ---
 
+## 0.6.4 (2026-12-14) — CSPでstyle-srcを厳しく指定したサイトでも表示を出す
+
+nonce付きの`style-src`を指定したサイトでは、検査は始まっているのに、バッジ・ピル・トーストが何も見えなかった。表示のCSSをshadow rootの`<style>`要素で当てていて、それがページのCSPに止められていたため。CSPの対象にならないConstructable Stylesheets(`adoptedStyleSheets`)で当てるようにした。e2eに、`style-src`をnonce付きで指定したページでバッジのCSSが当たることを足した。
+
 ## 0.6.3 (2026-12-14) — 本物のアプリで測って見つかった食い違いを直す
 
 ViteでReact+MUI、Tailwind+shadcn/uiの形のコンポーネント、Vue、静的HTMLのページを作り、開発サーバーと本番ビルドの両方で拡張を動かして確かめた。
