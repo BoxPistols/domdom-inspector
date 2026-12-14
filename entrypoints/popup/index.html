@@ -219,9 +219,10 @@
         border-radius, typography. Where a value comes from a CSS custom property, the
         <b>declared variable name</b> is shown instead of the raw value.</p>
         <table>
-          <tr><td>↑ / ↓</td><td>move selection to parent / child component</td></tr>
+          <tr><td>Click</td><td>pin the selection. The badge then shows buttons to widen it (parent) or narrow it (child). Click it again to unpin</td></tr>
+          <tr><td>↑ / ↓</td><td>widen to the parent / narrow to the child, with or without pinning</td></tr>
           <tr><td>Alt+Click</td><td>list the components that rendered it</td></tr>
-          <tr><td>Esc</td><td>exit mode</td></tr>
+          <tr><td>Esc</td><td>unpin; press again to exit mode</td></tr>
         </table>
         <p><b>Design tokens</b>: no setup. On a page built with MUI, the theme is read from its
         <code>ThemeProvider</code> automatically — matched values show the token name, and values
@@ -245,9 +246,10 @@
         <p><b>始め方</b>: 「このページを検査」かショートカットを押します。許可の確認はありません。localhostと、「すべてのサイトで使う」をオンにしたときは、要素を右クリックして「この要素を検査」からも始められます。</p>
         <p><b>ホバー</b>: 要素に枠とバッジが出ます。枠の色は<span class="legend lg-mui"><i class="lgd circle"></i>青 = MUI</span> / <span class="legend lg-custom"><i class="lgd square"></i>緑 = 自作</span> / <span class="legend lg-third"><i class="lgd diamond"></i>グレー = その他ライブラリ / 素のDOM</span>。バッジには要素のデザイン値(色・背景・余白・角丸・タイポグラフィ)が表示されます。値がCSSカスタムプロパティ由来なら、生値ではなく<b>宣言された変数名</b>が出ます。</p>
         <table>
-          <tr><td>↑ / ↓</td><td>親コンポーネント ⇔ 子へ選択を移動 (Card の中身から Card 本体へ等)</td></tr>
+          <tr><td>クリック</td><td>選択を固定します。バッジに範囲を広げる(外側)・狭める(内側)ボタンが出ます。もう一度クリックで解除</td></tr>
+          <tr><td>↑ / ↓</td><td>範囲を外側へ広げる / 内側へ狭める(固定していなくても使えます)</td></tr>
           <tr><td>Alt+クリック</td><td>その要素を描画したコンポーネントの一覧</td></tr>
-          <tr><td>Esc</td><td>モード解除</td></tr>
+          <tr><td>Esc</td><td>固定を解除。もう一度押すとモード解除</td></tr>
         </table>
         <p><b>デザイントークン</b>: 設定は不要です。MUIで作られたページなら<code>ThemeProvider</code>のテーマを自動で読み取り、一致した値にはトークン名、外れた値には最近傍トークン付きの野良値警告が出ます。テーマが無いページでも、宣言されたCSS変数名と、グリッド外の余白に対する野良値警告は表示されます。</p>
         <p><b>どこでも動作</b>: Reactアプリ(開発・本番ビルドとも)でも、Reactを使わないページでも動きます。Reactの開発ビルドならコンポーネント名も表示されます(デザイン計測自体はReact不要)。</p>

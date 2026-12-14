@@ -550,3 +550,56 @@ test('style-srcを厳しく指定したページでも、バッジの見た目�
   expect(violations.map((v) => v.slice(0, 160))).toEqual([]);
   await page.close();
 });
+
+test('クリックで固定すると、バッジのボタンを実際のマウスで押して範囲を広げ・狭められる', async () => {
+  // 上下キーを知らなくても範囲を変えられることの確認。固定していないバッジはマウスに
+  // 付いて選び直されるので、ボタンまで動かせること自体が固定の効き目になる
+  const page = await openFixture(`<!DOCTYPE html><html><body style="margin:0">
+<section id="outer" style="padding:24px;background:#eef1f5">
+  <div id="target" style="width:200px;height:60px;padding:8px;background:#c62828;color:#fff">Pin me</div>
+</section></body></html>`);
+  await activate(page);
+  await page.hover('#target');
+  const badge = () =>
+    page.evaluate(() => {
+      const host = document.querySelector('domdom-inspector-overlay') as
+        | (Element & { __openRoot?: ShadowRoot })
+        | null;
+      const root = host?.__openRoot ?? host?.shadowRoot;
+      const b = root?.querySelector('.badge');
+      const buttons = [...(b?.querySelectorAll('.nav button') ?? [])].map((x) => {
+        const r = x.getBoundingClientRect();
+        return { text: x.textContent ?? '', x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, disabled: (x as HTMLButtonElement).disabled };
+      });
+      return { name: b?.querySelector('.name')?.textContent ?? '', hint: b?.querySelector('.nav .hint')?.textContent ?? '', buttons };
+    });
+
+  // 固定前: ボタンは無く、キーと固定の案内だけが出る
+  await expect.poll(async () => (await badge()).hint, { timeout: 3000 }).toMatch(/↑↓/);
+  expect((await badge()).buttons).toHaveLength(0);
+
+  await page.click('#target');
+  const pinned = await badge();
+  expect(pinned.name).toContain('<div>');
+  expect(pinned.buttons).toHaveLength(3);
+  for (const b of pinned.buttons) expect(b.h).toBeGreaterThanOrEqual(44);
+
+  // ボタンまでマウスを動かす途中で選択が移らない
+  const wider = pinned.buttons[0];
+  await page.mouse.move(wider.x, wider.y, { steps: 8 });
+  expect((await badge()).name).toContain('<div>');
+  await page.mouse.click(wider.x, wider.y);
+  await expect.poll(async () => (await badge()).name).toContain('<section>');
+
+  const narrower = (await badge()).buttons[1];
+  expect(narrower.disabled).toBe(false);
+  await page.mouse.click(narrower.x, narrower.y);
+  await expect.poll(async () => (await badge()).name).toContain('<div>');
+
+  // 固定を外すとボタンが消え、案内だけに戻る
+  const unpin = (await badge()).buttons[2];
+  await page.mouse.click(unpin.x, unpin.y);
+  await expect.poll(async () => (await badge()).buttons.length).toBe(0);
+
+  await page.close();
+});
