@@ -292,3 +292,66 @@ test('表示言語を切り替えると、popupとそのタブのオーバーレ
   await mid.close();
   await page.close();
 });
+
+test('言語を選んだあとに読み込まれたiframeも、同じ言語で出る', async () => {
+  // 選んだ言語はトップフレームのbridgeだけが覚えている。後から入る子フレームは
+  // backgroundを通して問い合わせ、同じ言語にそろえる
+  const origin = 'http://localhost:9914';
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const orig = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+      const root = orig.call(this, { ...init, mode: 'open' });
+      (this as Element & { __openRoot?: ShadowRoot }).__openRoot = root;
+      return root;
+    };
+  });
+  await page.route(`${origin}/**`, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: route.request().url().endsWith('/child')
+        ? '<!DOCTYPE html><body style="margin:0"><div id="c" style="width:200px;height:60px;background:#2e7d32">child</div></body>'
+        : '<!DOCTYPE html><body style="margin:0"><p>top</p></body>',
+    }),
+  );
+  await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+  const tab = { id: await lastTabId(), url: `${origin}/` };
+
+  // 実行するChromeの言語と違う方を選ぶ (macOSの日本語環境でも、英語のCIでも差が出る)
+  const probe = await openPopupFor(tab);
+  const chromeIsJa = /[ぁ-ん]/.test((await probe.locator('#inspect').textContent()) ?? '');
+  await probe.close();
+  const [lang, hint] = chromeIsJa ? ['en', 'Click to pin'] : ['ja', 'クリックで固定'];
+  const popup = await openPopupFor(tab);
+  await popup.locator(`input[name="lang"][value="${lang}"]`).click();
+  await popup.close();
+
+  // 言語を選んだあとにiframeを足す
+  await page.evaluate(() => {
+    const f = document.createElement('iframe');
+    f.src = '/child';
+    f.style.cssText = 'width:400px;height:200px;border:0';
+    document.body.append(f);
+  });
+  const child = page.frameLocator('iframe');
+  await child.locator('#c').waitFor();
+  const frame = page.frames().find((f) => f.url().endsWith('/child'))!;
+  await frame.waitForFunction(() => !!(window as unknown as { __DOMDOM_INSPECTOR_LOADED__?: unknown }).__DOMDOM_INSPECTOR_LOADED__);
+  // popupを通さずに始める (popupから始めると全フレームへ言語を送り直すので、引き継ぎを確かめられない)。
+  // トップで入れた状態はbackgroundが全フレームへ配る
+  await page.evaluate(() => window.postMessage({ source: 'domdom-inspector-bridge', type: 'toggle' }, '*'));
+  const badgeHint = () =>
+    frame.evaluate(() => {
+      const host = document.querySelector('domdom-inspector-overlay') as (Element & { __openRoot?: ShadowRoot }) | null;
+      return host?.__openRoot?.querySelector('.badge .hint')?.textContent ?? '';
+    });
+  await expect
+    .poll(async () => {
+      await child.locator('#c').hover({ position: { x: 10, y: 10 } });
+      await child.locator('#c').hover({ position: { x: 20, y: 20 } });
+      return badgeHint();
+    }, { timeout: 5000 })
+    .toContain(hint);
+  await page.close();
+});
+
