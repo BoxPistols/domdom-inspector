@@ -493,6 +493,46 @@ test('CSS 変数の読み取り: 検査がオフの間は測る要素を足さ�
 });
 
 /**
+ * 検査をオンにしたまま配色を切り替えたとき、CSS変数の辞書が新しい値に追いつくこと。
+ * React の無いページには commit が来ないので、以前は次に検査をオンにするまで古い辞書のままだった。
+ * 切り替え方は、OS の配色の設定 (prefers-color-scheme) と `<body>` の class の 2 通りを見る
+ */
+const SCHEME_FIXTURE_HTML = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Scheme switch</title>
+<style>
+  :root { --surface: #ffffff; --ink: #111111; }
+  @media (prefers-color-scheme: dark) { :root { --surface: #202020; --ink: #eeeeee; } }
+  :root:has(body.sepia) { --surface: #704214; --ink: #f5deb3; }
+  #t { background: var(--surface); color: var(--ink); padding: 16px; width: 200px; }
+</style></head>
+<body style="margin:0"><div id="t">target</div></body></html>`;
+
+test('検査中に配色を切り替えても、CSS 変数の辞書が追いつく (OS の設定 / body の class)', async () => {
+  const page = await openFixture(SCHEME_FIXTURE_HTML);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await activate(page);
+  // マウスを要素の外と中で動かし続けて、バッジに 2 つの変数名が出るのを待つ
+  const hitsAfterMoving = async () => {
+    await page.mouse.move(400, 300);
+    await page.mouse.move(40, 20);
+    return tokenHitText(page);
+  };
+  await expect.poll(hitsAfterMoving, { timeout: 5000 }).toContain('--surface');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('t')!).backgroundColor)).toBe('rgb(32, 32, 32)');
+  await expect.poll(hitsAfterMoving, { timeout: 5000 }).toContain('--surface');
+  expect(await tokenHitText(page)).toContain('--ink');
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => document.body.classList.add('sepia'));
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('t')!).backgroundColor)).toBe('rgb(112, 66, 20)');
+  await expect.poll(hitsAfterMoving, { timeout: 5000 }).toContain('--surface');
+  expect(await tokenHitText(page)).toContain('--ink');
+  await page.close();
+});
+
+/**
  * 【他拡張との共存】React DevTools のグローバルフックを奪わないこと。
  *
  * RDT の installHook は `if (target.hasOwnProperty('__REACT_DEVTOOLS_GLOBAL_HOOK__')) return;`

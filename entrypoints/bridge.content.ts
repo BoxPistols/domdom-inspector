@@ -1,3 +1,4 @@
+import { watchDocumentReplaced } from '../src/documentReplaced';
 import { DEV_MATCHES } from '../src/matches';
 import {
   BRIDGE_SOURCE,
@@ -120,6 +121,13 @@ export default defineContentScript({
       }
     }
     window.addEventListener('message', onPageMessage);
+    // `document.open()` で中身を書き直されると、window のリスナーが消える (issue #51)。
+    // 消えると MAIN world の 'ready' や ON/OFF の知らせを受けられず、全フレームへ配れない
+    watchDocumentReplaced(document, () => {
+      if (retired) return;
+      window.removeEventListener('message', onPageMessage);
+      window.addEventListener('message', onPageMessage);
+    });
 
     // 子フレームは後から読み込まれることがある。popupで選んだ表示言語はトップフレームの
     // bridgeが覚えているので、backgroundに頼んで問い合わせ、同じ言語にそろえる
