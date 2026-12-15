@@ -60,7 +60,8 @@ export const OVERLAY_CSS = `
         display: inline-flex; align-items: center; gap: 4px;
         padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,0.08);
       }
-      .badge .chip .lb { opacity: 0.8; }
+      /* 値が長くて折り返すときも、ラベルは途中で折らない */
+      .badge .chip .lb { opacity: 0.8; flex: none; white-space: nowrap; }
       .badge .chip .sw {
         width: 10px; height: 10px; border-radius: 3px; flex: none;
         border: 1px solid rgba(255,255,255,0.6);
