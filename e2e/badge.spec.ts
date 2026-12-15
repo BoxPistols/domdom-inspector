@@ -508,6 +508,35 @@ test('ページが overlay を外してもモードピルが復元される', as
   await page.close();
 });
 
+test('狭い画面で下端に寄ったバッジが、右下のピルに重ならない', async () => {
+  // 上に余白の無い背の高い要素は、バッジが下へ回って画面の下端に寄せられる。
+  // 幅460ではバッジが横いっぱいになり、ピルの位置と重なっていた
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head>
+<body style="margin:0"><div id="tall" style="position:absolute;left:0;top:2px;width:440px;height:calc(100vh - 8px);background:#c62828"></div></body></html>`;
+  const page = await openFixture(html);
+  await page.setViewportSize({ width: 460, height: 700 });
+  await activate(page);
+  await page.hover('#tall');
+  await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 3000 });
+  const rects = () =>
+    page.evaluate(() => {
+      const host = document.querySelector('domdom-inspector-overlay') as
+        | (Element & { __openRoot?: ShadowRoot })
+        | null;
+      const root = host?.__openRoot ?? host?.shadowRoot;
+      const b = root?.querySelector('.badge')?.getBoundingClientRect();
+      const p = root?.querySelector('.inspect-pill.on')?.getBoundingClientRect();
+      if (!b || !p || b.width === 0 || p.width === 0) return null;
+      const overlap = b.left < p.right && b.right > p.left && b.top < p.bottom && b.bottom > p.top;
+      return { overlap, badgeBottom: Math.round(b.bottom), pillTop: Math.round(p.top) };
+    });
+  await expect.poll(rects, { timeout: 3000 }).not.toBeNull();
+  const r = await rects();
+  expect(r?.overlap).toBe(false);
+  expect(r!.badgeBottom).toBeLessThanOrEqual(r!.pillTop);
+  await page.close();
+});
+
 test('style-srcを厳しく指定したページでも、バッジの見た目が当たる', async () => {
   // nonce付きのstyle-srcは、拡張がshadow rootに入れる<style>要素も止める。止まると
   // 検査は始まっているのに何も見えない。実際のサイトで起きた形をlocalhostで再現する

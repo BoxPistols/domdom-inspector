@@ -63,6 +63,14 @@ export interface Viewport {
   height: number;
 }
 
+/** バッジが重なってはいけない矩形 (右下の常設ピル) */
+export interface AvoidRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 /** バッジとビューポート端の最小間隔 */
 const BADGE_MARGIN = 4;
 
@@ -77,6 +85,7 @@ export function clampBadgePosition(
   anchor: BadgeAnchor,
   badge: BadgeSize,
   viewport: Viewport,
+  avoid?: AvoidRect,
 ): { left: number; top: number } {
   const maxLeft = viewport.width - badge.width - BADGE_MARGIN;
   const left = Math.max(BADGE_MARGIN, Math.min(anchor.left, maxLeft));
@@ -87,5 +96,24 @@ export function clampBadgePosition(
   const maxTop = viewport.height - badge.height - BADGE_MARGIN;
   const top = Math.max(BADGE_MARGIN, Math.min(rawTop, maxTop));
 
-  return { left, top };
+  if (!avoid || !overlaps({ left, top, width: badge.width, height: badge.height }, avoid)) {
+    return { left, top };
+  }
+  // 右下の常設ピルに重なると、バッジの下端かピルの終了ボタンが隠れる。
+  // ピルの上か左のうち、動かす距離が短いほうへ逃がす。どちらも画面に入らなければそのまま
+  const candidates: { left: number; top: number }[] = [];
+  const aboveTop = avoid.top - badge.height - BADGE_MARGIN;
+  if (aboveTop >= BADGE_MARGIN) candidates.push({ left, top: aboveTop });
+  const leftOf = avoid.left - badge.width - BADGE_MARGIN;
+  if (leftOf >= BADGE_MARGIN) candidates.push({ left: leftOf, top });
+  if (candidates.length === 0) return { left, top };
+  const dist = (p: { left: number; top: number }) => Math.abs(p.left - left) + Math.abs(p.top - top);
+  return candidates.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+}
+
+function overlaps(
+  b: { left: number; top: number; width: number; height: number },
+  r: AvoidRect,
+): boolean {
+  return b.left < r.right && b.left + b.width > r.left && b.top < r.bottom && b.top + b.height > r.top;
 }
