@@ -8,7 +8,7 @@
 | 審査 | なし(即配布) | あり(数時間〜数日) |
 | 準備 | `pnpm zip` のみ | 下記ブロッカーあり |
 | 更新 | zip 再配布(各自再読込) | 再アップロード + 審査 |
-| 現状 | **✅ 今すぐ可能** | **⚠ 未完(§B 参照)** |
+| 現状 | **✅ 今すぐ可能** | **提出物は完成。残りはアカウント登録と入力(「B. Chrome Web Store公開」の節)** |
 
 セキュリティ説明が要る配布先には [`SECURITY.md`](./SECURITY.md) を添付する(監査エビデンス付き)。
 
@@ -59,12 +59,10 @@ pnpm zip                      # → .output/domdom-inspector-<version>-chrome.zi
 > **提出可否の実測サマリは [`docs/store-submission-readiness.md`](./docs/store-submission-readiness.md)。**
 > 何が機械で確認済みで、あと何を人手でやれば送信できるかを 1 枚にしてある。
 
-**未完のブロッカー(submit 前に必須):**
-0. **`git push origin main`** — `PRIVACY.md` を GitHub Pages で公開する前に必須。
-   push しないと**古いポリシーが配信される**(申告との食い違いは審査で拾われる)
-1. プライバシーポリシーを**公開 URL でホスト**(本 repo は public のため GitHub Pages を
-   有効化するだけで済む。§2 参照)
-2. デベロッパー登録($5)+ submit(手動操作)
+**送信の前に必要なこと:**
+1. プライバシーポリシーの公開URL — 済み。GitHub Pagesで
+   https://boxpistols.github.io/domdom-inspector/PRIVACY に公開している(「2. プライバシーポリシーを公開URLでホストする」の節)
+2. デベロッパー登録($5、事業者かどうかの申告、2段階認証)と送信(手動操作。「3. デベロッパー登録」の節)
 3. **審査リスク: `*://*/*` 権限**の正当化 → 申請の権限説明に `SECURITY.md` の要旨を貼る
 4. **審査担当者向けメモ(テスト手順)を必ず書く** — 審査官が任意の公開サイトで
    `Alt+Shift+I` を押しても、既定では何も起きない(localhost以外は、popupの
@@ -152,8 +150,12 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
 ## 3. デベロッパー登録($5・初回のみ)
 
 1. https://chrome.google.com/webstore/devconsole/ にアクセス(Google アカウントでログイン)
-2. 初回は **一回限りの登録料 $5** を支払う
-3. 開発者情報(公開連絡先メール等)を登録
+2. 初回は **一回限りの登録料 $5** を支払う(Google Paymentsで決済する)
+3. 開発者情報(公開連絡先メール等)を登録し、メールアドレスの確認を済ませる
+4. 事業者(trader)か非事業者かを申告する。無料で配布し、商売として扱わないなら非事業者。
+   事業者を選ぶと、氏名・住所・電話番号がEUの利用者に表示される
+   (https://developer.chrome.com/docs/webstore/program-policies/trader-verification-faq)
+5. Googleアカウントの2段階認証を有効にしておく(公開に必要)
 
 ---
 
