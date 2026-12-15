@@ -93,3 +93,42 @@ describe('clampBadgePosition (バッジがビューポート外へ出る回帰�
     expect(p.top).toBe(4);
   });
 });
+
+describe('clampBadgePosition (右下のピルに重ねない)', () => {
+  // 幅460の画面で、右下 (right 12 / bottom 12) に幅150・高さ32のピルがある
+  const VIEW = { width: 460, height: 800 };
+  const PILL = { left: 298, top: 756, right: 448, bottom: 788 };
+  const intersects = (p: { left: number; top: number }, b: { width: number; height: number }) =>
+    p.left < PILL.right && p.left + b.width > PILL.left && p.top < PILL.bottom && p.top + b.height > PILL.top;
+
+  it('下端の要素のバッジが重なるときは、ピルの上へ逃がす', () => {
+    const badge = { width: 420, height: 120 };
+    const p = clampBadgePosition({ left: 20, top: 5, bottom: 700 }, badge, VIEW, PILL);
+    expect(intersects(p, badge)).toBe(false);
+    expect(p.top).toBe(756 - 120 - 4);
+  });
+
+  it('背の高いバッジで上に入らないときは、ピルの左へ逃がす', () => {
+    const wide = { width: 1400, height: 800 };
+    const badge = { width: 200, height: 760 };
+    const pill = { left: 1238, top: 756, right: 1388, bottom: 788 };
+    const p = clampBadgePosition({ left: 1200, top: 30, bottom: 740 }, badge, wide, pill);
+    expect(p.left).toBe(1238 - 200 - 4);
+    expect(p.top).toBe(800 - 760 - 4);
+  });
+
+  it('上へ逃がすほうが近いときは、左ではなく上へ', () => {
+    const wide = { width: 1400, height: 800 };
+    const badge = { width: 200, height: 60 };
+    const pill = { left: 1238, top: 756, right: 1388, bottom: 788 };
+    const p = clampBadgePosition({ left: 1200, top: 30, bottom: 740 }, badge, wide, pill);
+    expect(p).toEqual({ left: 1196, top: 756 - 60 - 4 });
+  });
+
+  it('重ならないときは動かさない', () => {
+    const badge = { width: 200, height: 60 };
+    const withPill = clampBadgePosition({ left: 20, top: 300, bottom: 340 }, badge, VIEW, PILL);
+    const without = clampBadgePosition({ left: 20, top: 300, bottom: 340 }, badge, VIEW);
+    expect(withPill).toEqual(without);
+  });
+});

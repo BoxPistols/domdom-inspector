@@ -351,10 +351,15 @@ export class Overlay {
     this.badge.style.left = '0px';
     this.badge.style.top = '0px';
     const box = this.badge.getBoundingClientRect();
+    // ピルはトップフレームのモード中だけ出る。出ていなければ幅0の矩形になるので渡さない
+    const pill = this.inspectPillEl.classList.contains('on')
+      ? this.inspectPillEl.getBoundingClientRect()
+      : undefined;
     const { left, top } = clampBadgePosition(
       { left: rect.left, top: rect.top, bottom: rect.bottom },
       { width: box.width, height: box.height },
       { width: window.innerWidth, height: window.innerHeight },
+      pill && pill.width > 0 ? pill : undefined,
     );
     this.badge.style.left = `${left}px`;
     this.badge.style.top = `${top}px`;
