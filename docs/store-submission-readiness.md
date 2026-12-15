@@ -87,10 +87,10 @@ UI を変えたら **`pnpm shots` を回し直す**。popup の画像だけは�
 
 | 項目 | 実測 |
 |---|---|
-| ✅ ネットワーク送信 API | 1 ファイルに集約 (`src/openInEditor.ts`、要求は 2 種類: エディタ起動 / source map 取得)。宛先はローカル dev サーバに限定 |
+| ✅ ネットワーク送信API | 0件。v0.5.0でエディタ連携を削除し、出荷JSに`fetch(` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`が無いことを`check:submission`が走査する |
 | ✅ 動的コード評価 / 外部 script 注入 | 0 件 |
 | ✅ 認証情報の保存 | なし |
-| ✅ ページからの postMessage 偽装 | 特権操作なし。エディタ起動は**信頼済み右クリック直後 (15 秒) に限定**し、合成イベントを無視 (e2e で偽装と本物の両方を固定) |
+| ✅ ページからのpostMessageの偽装 | 特権操作なし。表示言語の上書きは、拡張自身(popup)から届いたメッセージだけを受ける |
 | ✅ 検証結果の偽装 | **照合辞書の受信経路を閉じた** (issue #16)。ページが辞書を注入して「一致」を出させられない。残る限界 (ページが自分のテーマを偽る) は `SECURITY.md` に明記 |
 | ✅ テスト専用の裏口 | **無い**。e2e と撮影も実供給元 (MUI テーマ自動検出) を使う |
 
@@ -98,27 +98,11 @@ UI を変えたら **`pnpm shots` を回し直す**。popup の画像だけは�
 
 ## 残っている作業 — この順序で行う
 
-### ⬜ 手順 1: push する 【最優先・他の手順の前提】
+### 手順1・2(済み): mainへの反映とプライバシーポリシーの公開
 
-**未 push のコミットがある。** 件数は数字を書かずに実測する (書くとすぐ古くなる):
-
-```sh
-git log --oneline origin/main..HEAD | wc -l   # 未 push の件数
-git diff --stat origin/main..HEAD | tail -1   # 変更規模
-git push origin main
-```
-
-**なぜ最優先か**: `PRIVACY.md` を GitHub Pages で公開すると、**GitHub 上の `main` の内容が
-配信される**。push しないまま Pages を有効化すると、**AI デザイン監査の節が残った古い
-ポリシー**が公開され、「Data usage = 収集しない」の申告と食い違う。これは審査で拾われる。
-
-push すると CI も走る (現在の CI 最終実行はこのセッション前のコミット)。
-
-### ⬜ 手順 2: `PRIVACY.md` を公開 URL でホスト
-
-GitHub → Settings → Pages → Source を `Deploy from a branch` / `main` / `/ (root)` で有効化。
-数十秒後に `https://<user>.github.io/domdom-inspector/PRIVACY` で公開される。
-**公開後、その URL を開いて「AI」の語が無いことを目視で確認する** (push 漏れの検知)。
+変更はPRでmainへ入れている。GitHub Pagesは有効化済みで、`PRIVACY.md`は
+https://boxpistols.github.io/domdom-inspector/PRIVACY で公開されている (Pagesはmainの内容を
+配信する)。提出の直前に、このURLを開いて最終更新日と内容が`PRIVACY.md`と同じか確かめる。
 
 ### ⬜ 手順 3: デベロッパー登録($5・初回のみ)
 
@@ -135,7 +119,7 @@ https://chrome.google.com/webstore/devconsole/
 
 1. `.output/domdom-inspector-<version>-chrome.zip` をアップロード
    (**版数は `pnpm check:submission` の出力で確認する**)
-   (`.output/` には旧版の zip も残っているので**版数を確認して選ぶ**)
+   (`.output/`に前のバージョンのzipが残っていると`check:submission`が注意を出すので、消してから選ぶ)
 2. 掲載情報 = `STORE_LISTING.md` から転記 (英文が正)
 3. スクリーンショット = `docs/store-assets/en/` の 4 枚
 4. プライバシー慣行 = `PUBLISHING.md` §4-2 のとおり (全カテゴリ「収集しない」)
@@ -148,8 +132,5 @@ https://chrome.google.com/webstore/devconsole/
 
 ## 判定
 
-**実装・提出物・申告の側は提出可能な状態にある。** 残るのは push と、アカウント登録・
-ポリシーのホスト・目視 QA・ダッシュボードへの入力という**人間の操作だけ**。
-
-唯一の順序依存は **手順 1 (push) → 手順 2 (Pages)**。ここを逆にすると古いポリシーが
-公開される。
+**実装・提出物・申告の側は提出可能な状態にある。** 残るのは、アカウント登録・目視QA・
+ダッシュボードへの入力という**人間の操作だけ**。
