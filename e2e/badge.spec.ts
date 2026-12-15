@@ -444,12 +444,14 @@ test('CSS 変数の辞書: oklch の色と --spacing の倍数がバッジに一
   await activate(page);
   await page.hover('#btn');
   await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 3000 });
-  await expect.poll(() => tokenHitText(page), { timeout: 4000 }).toContain('--color-blue-500');
-  const hits = await tokenHitText(page);
-  expect(hits).toContain('--color-white');
-  expect(hits).toContain('--spacing × 4');
-  expect(hits).toContain('--radius-md');
-  expect(hits).toContain('--text-sm');
+  await expect.poll(() => tokenHitText(page), { timeout: 4000 }).toContain('--spacing × 4');
+  // var() で書いた値は、由来の変数名 (紫) と一致したトークン名 (緑) が同じになる。
+  // 同じ名前を 2 回並べず、由来の 1 回だけにする
+  const text = await badgeText(page);
+  for (const name of ['--color-blue-500', '--color-white', '--radius-md', '--text-sm']) {
+    expect(text.split(name).length - 1, `${name} は 1 回だけ出る`).toBe(1);
+  }
+  expect(await tokenHitText(page)).not.toContain('--color-blue-500');
   await page.close();
 });
 
@@ -503,7 +505,11 @@ const SCHEME_FIXTURE_HTML = `<!DOCTYPE html>
   :root { --surface: #ffffff; --ink: #111111; }
   @media (prefers-color-scheme: dark) { :root { --surface: #202020; --ink: #eeeeee; } }
   :root:has(body.sepia) { --surface: #704214; --ink: #f5deb3; }
-  #t { background: var(--surface); color: var(--ink); padding: 16px; width: 200px; }
+  /* 照合の結果 (緑のトークン名) で辞書を見るため、要素の側は var() を使わず値を直接書く。
+     var() で書くと、由来の変数名と同じトークン名はバッジに出ない */
+  #t { background: #ffffff; color: #111111; padding: 16px; width: 200px; }
+  @media (prefers-color-scheme: dark) { #t { background: #202020; color: #eeeeee; } }
+  body.sepia #t { background: #704214; color: #f5deb3; }
 </style></head>
 <body style="margin:0"><div id="t">target</div></body></html>`;
 
