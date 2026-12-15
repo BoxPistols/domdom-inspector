@@ -539,7 +539,7 @@ test('検査中に配色を切り替えても、CSS 変数の辞書が追いつ�
 });
 
 /**
- * margin の auto は、計算後の値では余りの幅の px になる (`0 auto` → `0px 451px`)。
+ * 余白の auto と % は、計算後の値では px になる (`0 auto` → `0px 451px`、`7%` → `70.2031px`)。
  * 画面の幅で決まる値なので、倍数の指摘に出してはいけない。作り手が書いた px の指摘は残す。
  * 幅は 4 の倍数にならない値に固定する (割り切れると、直す前のコードでも指摘が出ず検証にならない)
  */
@@ -549,6 +549,8 @@ const AUTO_MARGIN_CASES: { id: string; css: string; parent?: string; value: stri
   { id: 'flex', css: 'margin-left: auto', parent: 'display: flex', value: '0px 0px 0px auto' },
   { id: 'logical', css: 'margin-inline: auto', value: '0px auto' },
   { id: 'mixed', css: 'margin: 13px auto', value: '13px auto', warn: '13px' },
+  { id: 'percent', css: 'margin-left: 7%', value: '0px 0px 0px 7% (70.2px)' },
+  { id: 'padpercent', css: 'padding: 13px 7%', value: '13px 7% (70.2px)', warn: '13px' },
   { id: 'fixed', css: 'margin-left: 567px', value: '0px 0px 0px 567px', warn: '567px' },
 ];
 const AUTO_MARGIN_FIXTURE_HTML = `<!DOCTYPE html>
@@ -560,14 +562,15 @@ const AUTO_MARGIN_FIXTURE_HTML = `<!DOCTYPE html>
 </style></head>
 <body>${AUTO_MARGIN_CASES.map((c) => `<div style="${c.parent ?? ''}"><div class="t" id="${c.id}"></div></div>`).join('')}</body></html>`;
 
-test('margin の auto は auto と出し、倍数の指摘から外す (書かれた px の指摘は残す)', async () => {
+test('余白の auto と % は書かれた形で出し、倍数の指摘から外す (書かれた px の指摘は残す)', async () => {
   const page = await openFixture(AUTO_MARGIN_FIXTURE_HTML);
   await activate(page);
   for (const c of AUTO_MARGIN_CASES) {
     await page.hover(`#${c.id}`);
     await expect.poll(() => badgeText(page), { message: c.css, timeout: 3000 }).toContain(c.value);
     const text = await badgeText(page);
-    if (c.warn) expect(text, c.css).toMatch(new RegExp(`⚠.*${c.warn}`));
+    // 指摘の文に出る px は、書かれた値だけ
+    if (c.warn) expect(text.split('⚠')[1], c.css).toMatch(new RegExp(`^[^\\d]*${c.warn}[^\\d/]`));
     else expect(text, c.css).not.toContain('⚠');
   }
   await page.close();

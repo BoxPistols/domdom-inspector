@@ -9,9 +9,12 @@ const SPACING = new Set(['padding', 'margin', 'radius', 'gap']);
  */
 export const DEFAULT_GRID_PX = 4;
 
-/** 値文字列中の px 数値を列挙する (lintSpacing / tokenDict.annotateProp 共通の単一定義) */
+/**
+ * 値文字列中の px 数値を列挙する (lintSpacing / tokenDict.annotateProp 共通の単一定義)。
+ * `7% (70.2px)` の括弧の中は、親の幅で決まる計算後の値で、作り手が書いた px ではないので読まない
+ */
 export function extractPxValues(value: string): number[] {
-  return [...value.matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((m) => parseFloat(m[1]));
+  return [...value.replace(/% \([^)]*\)/g, '%').matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((m) => parseFloat(m[1]));
 }
 
 export interface TokenFinding {

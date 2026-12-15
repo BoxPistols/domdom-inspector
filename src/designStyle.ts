@@ -70,7 +70,9 @@ export function pickDesignStyle(
     if (skip && skip(value)) continue;
     // 色系は hex に整形してデザイナーに読みやすく
     const formatted = label === 'color' || label === 'bg' ? toHex(value) : value;
-    const dp: DesignProp = { label, value: shorten(formatted) };
+    // 余白は省略しない。% の辺は `7% (70.2px)` と長くなり、途中で切ると後ろの辺の px が検査から漏れる
+    const isBox = label === 'margin' || label === 'padding';
+    const dp: DesignProp = { label, value: isBox ? formatted : shorten(formatted) };
     const v = getVar?.(label);
     if (v) {
       dp.varName = v.name;
@@ -86,7 +88,7 @@ export function pickDesignStyle(
   return out;
 }
 
-const MARGIN_SIDES = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'] as const;
+const BOX_SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
 /** 4 辺 (上・右・下・左) の値を CSS の省略記法にまとめる */
 function boxShorthand([top, right, bottom, left]: string[]): string {
@@ -95,22 +97,33 @@ function boxShorthand([top, right, bottom, left]: string[]): string {
   return top !== right ? `${top} ${right}` : top;
 }
 
+/** 1 辺の値。auto は auto、% は `7% (70.2px)`、それ以外は計算後の値 */
+function boxSideValue(specified: string | undefined, computed: string): string {
+  if (specified === 'auto') return 'auto';
+  const percent = /^(-?\d+(?:\.\d+)?)%$/.exec(specified ?? '');
+  if (!percent || Number(percent[1]) === 0) return computed;
+  const px = parseFloat(computed);
+  if (!Number.isFinite(px)) return computed;
+  return `${+Number(percent[1]).toFixed(2)}% (${+px.toFixed(1)}px)`;
+}
+
 /**
- * margin の値。auto と書かれた辺は、px でなく auto のまま返す。
- * getComputedStyle は auto を「余りの幅」の px に直して返す (`margin: 0 auto` が `0px 451px`)。
- * これは画面の幅で決まり、作り手が選んだ値ではないので、倍数やトークンと比べてはいけない。
+ * margin / padding の値。auto と % で書かれた辺は、書かれた形が分かるように返す。
+ * getComputedStyle はどちらも px に直して返す (`margin: 0 auto` が `0px 451px`、`7%` が `70.2031px`)。
+ * これは画面や親の幅で決まり、作り手が選んだ px ではないので、倍数やトークンと比べてはいけない。
+ * % は計算後の px にも意味があるので括弧で添える (tokenLint.extractPxValues は括弧の中を読まない)。
  *
- * computedStyleMap はレイアウト前の値を返すので、別オリジンの CSS で書かれた auto も分かる。
+ * computedStyleMap はレイアウト前の値を返すので、別オリジンの CSS で書かれた値も分かる。
  * 使えない環境では、今までどおり px を返す
  */
-export function marginValue(element: Element, cs: CSSStyleDeclaration): string {
-  const computed = cs.getPropertyValue('margin').trim();
+export function boxValue(element: Element, cs: CSSStyleDeclaration, prop: 'margin' | 'padding'): string {
+  const computed = cs.getPropertyValue(prop).trim();
   if (!computed || isZero(computed)) return computed;
   try {
     const map = element.computedStyleMap();
-    const auto = MARGIN_SIDES.map((side) => map.get(side)?.toString() === 'auto');
-    if (!auto.includes(true)) return computed;
-    return boxShorthand(MARGIN_SIDES.map((side, i) => (auto[i] ? 'auto' : cs.getPropertyValue(side).trim())));
+    const before = BOX_SIDES.map((side) => cs.getPropertyValue(`${prop}-${side}`).trim());
+    const after = BOX_SIDES.map((side, i) => boxSideValue(map.get(`${prop}-${side}`)?.toString(), before[i]));
+    return after.some((v, i) => v !== before[i]) ? boxShorthand(after) : computed;
   } catch {
     return computed;
   }
@@ -143,7 +156,7 @@ export function extractDesignStyle(
     }
   }
   return pickDesignStyle(
-    (prop) => (prop === 'margin' ? marginValue(element, cs) : cs.getPropertyValue(prop)),
+    (prop) => (prop === 'margin' || prop === 'padding' ? boxValue(element, cs, prop) : cs.getPropertyValue(prop)),
     withVars && info ? (label) => info.get(label)?.varMatch ?? null : undefined,
     // 来歴はページ全体スキャンでのみ使う。バッジ表示では不要なので既定では付けない
     withOrigin ? (label) => info?.get(label)?.origin ?? 'unknown' : undefined,
