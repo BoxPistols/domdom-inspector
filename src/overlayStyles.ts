@@ -8,7 +8,18 @@ export const OVERLAY_CSS = `
         position: fixed;
         z-index: 2147483647;
         box-sizing: border-box;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      /* 文は言語に合う書体で、値と名前だけを等幅にする。全体を等幅にすると、英語ではラベルや
+         ボタンまで等幅になり、日本語は等幅に無い文字が代わりの書体で出て、言語で見た目がずれた */
+      .badge .name, .badge .meta, .badge .file,
+      .badge .chip .val, .badge .chip .var, .badge .chip .raw, .badge .chip .tk,
+      .panel .row, .panel .file {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      /* 値の代わりに理由の文が入るときは、文の書体に戻す */
+      .badge .file.note, .panel .row.note {
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
       }
       .box {
         pointer-events: none;
@@ -69,7 +80,8 @@ export const OVERLAY_CSS = `
         display: none;
         left: 50%;
         transform: translateX(-50%);
-        bottom: 24px;
+        /* 右下の常設ピル (bottom 12px + 高さ約32px) より上に置く。狭い画面で重なっていた */
+        bottom: 56px;
         padding: 8px 14px;
         border-radius: 8px;
         background: rgba(20, 20, 24, 0.92);
@@ -109,7 +121,7 @@ export const OVERLAY_CSS = `
         pointer-events: auto; right: 12px; bottom: 12px;
         align-items: center; gap: 8px; padding: 7px 12px;
         border-radius: 999px; background: rgba(20,20,24,0.94); color: #fff;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 12px;
         box-shadow: 0 2px 10px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.18);
       }
       .inspect-pill.on { display: inline-flex; }

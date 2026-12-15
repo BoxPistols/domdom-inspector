@@ -265,7 +265,8 @@ export class Overlay {
     // React 要素は file:line (最重要のジャンプ先) を必ず独立行で表示。
     // 非 React (素の DOM) はソースが存在しないので file 行は出さず design を主情報にする。
     if (info.isReact) {
-      this.badge.append(el('span', 'file', file));
+      // 位置が読めないときは理由の文になるので、等幅にしない (note)
+      this.badge.append(el('span', canJump ? 'file' : 'file note', file));
     }
 
     // デザイン情報 (computed style): compact 以外で表示。
@@ -301,7 +302,7 @@ export class Overlay {
           chip.append(varEl);
           chip.append(el('span', 'raw', p.value));
         } else {
-          chip.append(el('span', undefined, p.value));
+          chip.append(el('span', 'val', p.value));
         }
         // Figma トークン照合: 一致ならトークン名、外れなら野良値警告 + 最近傍
         const token = annotations.get(p.label) ?? null;
@@ -375,7 +376,7 @@ export class Overlay {
     // 空のまま出すと「タイトルだけの箱」になり、押しても何も起きないのと同じ体験になる。
     // 素の DOM 要素と production ビルドでは owner が取れないので理由を書く
     if (!info.ownerChain.length) {
-      this.panel.appendChild(el('div', 'row', this.strings.chainEmpty));
+      this.panel.appendChild(el('div', 'row note', this.strings.chainEmpty));
     }
 
     for (const entry of info.ownerChain) {
