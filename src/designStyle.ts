@@ -86,6 +86,36 @@ export function pickDesignStyle(
   return out;
 }
 
+const MARGIN_SIDES = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'] as const;
+
+/** 4 辺 (上・右・下・左) の値を CSS の省略記法にまとめる */
+function boxShorthand([top, right, bottom, left]: string[]): string {
+  if (right !== left) return `${top} ${right} ${bottom} ${left}`;
+  if (top !== bottom) return `${top} ${right} ${bottom}`;
+  return top !== right ? `${top} ${right}` : top;
+}
+
+/**
+ * margin の値。auto と書かれた辺は、px でなく auto のまま返す。
+ * getComputedStyle は auto を「余りの幅」の px に直して返す (`margin: 0 auto` が `0px 451px`)。
+ * これは画面の幅で決まり、作り手が選んだ値ではないので、倍数やトークンと比べてはいけない。
+ *
+ * computedStyleMap はレイアウト前の値を返すので、別オリジンの CSS で書かれた auto も分かる。
+ * 使えない環境では、今までどおり px を返す
+ */
+export function marginValue(element: Element, cs: CSSStyleDeclaration): string {
+  const computed = cs.getPropertyValue('margin').trim();
+  if (!computed || isZero(computed)) return computed;
+  try {
+    const map = element.computedStyleMap();
+    const auto = MARGIN_SIDES.map((side) => map.get(side)?.toString() === 'auto');
+    if (!auto.includes(true)) return computed;
+    return boxShorthand(MARGIN_SIDES.map((side, i) => (auto[i] ? 'auto' : cs.getPropertyValue(side).trim())));
+  } catch {
+    return computed;
+  }
+}
+
 /**
  * 実 DOM 要素の computed style から主要デザインプロパティを抽出。
  * 併せて「宣言された CSS 変数名」(Tier1 authored) を回収し添える。CSSOM 走査が
@@ -113,7 +143,7 @@ export function extractDesignStyle(
     }
   }
   return pickDesignStyle(
-    (prop) => cs.getPropertyValue(prop),
+    (prop) => (prop === 'margin' ? marginValue(element, cs) : cs.getPropertyValue(prop)),
     withVars && info ? (label) => info.get(label)?.varMatch ?? null : undefined,
     // 来歴はページ全体スキャンでのみ使う。バッジ表示では不要なので既定では付けない
     withOrigin ? (label) => info?.get(label)?.origin ?? 'unknown' : undefined,

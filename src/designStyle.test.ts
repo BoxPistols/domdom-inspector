@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isColorValue, pickDesignStyle } from './designStyle';
+import { isColorValue, marginValue, pickDesignStyle } from './designStyle';
+import { lintSpacing } from './tokenLint';
 
 const getter = (map: Record<string, string>) => (prop: string) => map[prop] ?? '';
 
@@ -99,5 +100,44 @@ describe('isColorValue', () => {
     expect(isColorValue('8px 16px')).toBe(false);
     // box-shadow の複合値 (色 + オフセット) はスウォッチにしない
     expect(isColorValue('rgba(0, 0, 0, 0.2) 0px 2px 8px 0px')).toBe(false);
+  });
+});
+
+describe('marginValue: auto と書かれた辺を px に直さない', () => {
+  const SIDES = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'];
+  /** computed = getComputedStyle の 4 辺、specified = computedStyleMap の 4 辺 (null なら API が無い環境) */
+  const read = (margin: string, computed: string[], specified: string[] | null) =>
+    marginValue(
+      (specified
+        ? { computedStyleMap: () => new Map(SIDES.map((side, i) => [side, specified[i]])) }
+        : {}) as unknown as Element,
+      { getPropertyValue: (p: string) => (p === 'margin' ? margin : computed[SIDES.indexOf(p)]) } as CSSStyleDeclaration,
+    );
+
+  // 値は Chrome 149 の実測 (画面の幅 1003px、要素の幅 101px)
+  it.each([
+    ['margin: 0 auto', '0px 451px', ['0px', '451px', '0px', '451px'], ['0px', 'auto', '0px', 'auto'], '0px auto'],
+    ['margin-left: auto', '0px 0px 0px 902px', ['0px', '0px', '0px', '902px'], ['0px', '0px', '0px', 'auto'], '0px 0px 0px auto'],
+    ['flex の中の margin: auto', '10.5px 451px', ['10.5px', '451px', '10.5px', '451px'], ['auto', 'auto', 'auto', 'auto'], 'auto'],
+    ['上下が違う', '8px 451px 16px', ['8px', '451px', '16px', '451px'], ['8px', 'auto', '16px', 'auto'], '8px auto 16px'],
+  ])('%s', (_name, margin, computed, specified, want) => {
+    const value = read(margin, computed, specified);
+    expect(value).toBe(want);
+    expect(lintSpacing([{ label: 'margin', value }])).toEqual([]);
+  });
+
+  it('auto と一緒に書かれた px は、今までどおり倍数の検査にかける', () => {
+    const value = read('13px 451px', ['13px', '451px', '13px', '451px'], ['13px', 'auto', '13px', 'auto']);
+    expect(lintSpacing([{ label: 'margin', value }])[0].offGrid).toEqual([13]);
+  });
+
+  it('auto が無いときと、書かれた値を読めないときは、計算後の値のまま', () => {
+    const px = ['0px', '451px', '0px', '451px'];
+    expect(read('0px 451px', px, px)).toBe('0px 451px');
+    expect(read('0px 451px', px, null)).toBe('0px 451px');
+  });
+
+  it('余りが 0 の auto は 0px のまま返し、ゼロ余白として表示から外れる', () => {
+    expect(read('0px', ['0px', '0px', '0px', '0px'], ['auto', 'auto', 'auto', 'auto'])).toBe('0px');
   });
 });
