@@ -121,7 +121,10 @@ const demoHtml = (withTheme) => `<!DOCTYPE html>
   .row { display: flex; gap: var(--space-4); align-items: center; margin-top: var(--space-4); }
   /* ボタンの上を空けておく。バッジはボタンの上に出るので、表や見出しに重なると
      下の文字が切れて見え、掲載画像として読みにくい */
-  .actions { margin-top: 208px; }
+  .actions { margin-top: 208px; justify-content: space-between; }
+  /* 03 で検査するリンク。色・内余白・角丸をすべてトークンで書き、バッジがリンクの上の空きに出る位置に置く */
+  .more { padding: var(--space-2) 12px; border-radius: var(--radius-md);
+    background: var(--brand-50); color: var(--brand-600); font-weight: 600; text-decoration: none; }
   table { width: 100%; border-collapse: collapse; margin-top: var(--space-4); }
   th, td { text-align: left; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
   th { color: var(--ink-500); font-weight: 600; font-size: 12px; }
@@ -154,7 +157,7 @@ const demoHtml = (withTheme) => `<!DOCTYPE html>
           <tr><td>Fabrikam</td><td>Business</td><td>Active</td></tr>
         </table>
       </div>
-      <div class="row actions"><button id="cta">Create invoice</button><span style="color:var(--ink-500)">or import a CSV</span></div>
+      <div class="row actions"><div class="row" style="margin:0"><button id="cta">Create invoice</button><span style="color:var(--ink-500)">or import a CSV</span></div><a class="more" href="#">View all customers</a></div>
     </section>
   </main>
 </body></html>`;
@@ -368,11 +371,13 @@ async function shootLocale(locale) {
   await requireInBadge(themed, '02', ['palette.primary.main', '13px']);
   await shoot(themed, '02-token-matching.png', 'テーマ由来トークン名の注釈 + 最近傍サジェスト');
 
-  // ---- ③ サイドバー項目 (spacing / radius / 色 がすべてトークン一致する例) ----
+  // ---- ③ リンク (spacing / radius / 色 がすべてトークン一致する例) ----
   //
   // **子要素を持たない要素を選ぶ。** .panel の中心は表なので、そこをホバーすると
-  // 計測対象は <td> になり「パネルの余白」は写らない (最初にこれで撮っていた)
-  await themed.hover('aside a.on');
+  // 計測対象は <td> になり「パネルの余白」は写らない (最初にこれで撮っていた)。
+  // サイドバーのリンクで撮っていたときは、バッジが半透明なのでカードの数字と表の見出しが
+  // 透けて、バッジの文字と重なって読みにくかった。バッジが何も無い場所に出る要素にする
+  await themed.hover('a.more');
   await themed.waitForTimeout(400);
   await requireInBadge(themed, '03', ['spacing(1)', 'shape.borderRadius', 'palette.primary']);
   await shoot(themed, '03-token-hit.png', 'トークンに一致した値 (spacing/radius) の表示');
