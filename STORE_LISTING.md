@@ -116,8 +116,8 @@ the extension makes no network requests and stores nothing.
 - ネットワーク要求を1つも発行しない(`SECURITY.md`の監査手順で、出荷するJSに送信APIが
   無いことを確かめられる)。
 - Sold to third parties? No. Used for unrelated purposes? No. Used for creditworthiness? No.
-- Privacy policy URL: _(host PRIVACY.md at a public URL and paste it here — see
-  `PUBLISHING.md` §2)_
+- Privacy policy URL: https://boxpistols.github.io/domdom-inspector/PRIVACY
+  (`PRIVACY.md`をGitHub Pagesで公開したもの。2026-12-16に手元の`PRIVACY.md`と同じ内容であることを確かめた)
 
 > **AI 監査を再導入するときは、この申告を必ず戻すこと**
 > (Website content = YES / Authentication information = YES)。
