@@ -17,6 +17,10 @@ export const OVERLAY_CSS = `
       .panel .row, .panel .file {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
+      /* 値の代わりに理由の文が入るときは、文の書体に戻す */
+      .badge .file.note, .panel .row.note {
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
       .box {
         pointer-events: none;
         border: 2px solid transparent;
