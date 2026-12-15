@@ -66,7 +66,7 @@ function muiThemeRootHtml(theme, id = 'theme-root') {
  */
 const DEMO_THEME = {
   palette: {
-    primary: { main: '#1668d4', light: '#eaf2fd' },
+    primary: { main: '#1668d4', light: '#eaf2fd', contrastText: '#ffffff' },
     text: { primary: '#101828', secondary: '#667085' },
     background: { paper: '#ffffff', default: '#f6f8fb' },
     divider: '#e4e7ec',
@@ -86,7 +86,7 @@ const demoHtml = (withTheme) => `<!DOCTYPE html>
 <style>
   :root {
     --brand-600: #1668d4; --brand-50: #eaf2fd; --ink-900: #101828; --ink-500: #667085;
-    --surface: #ffffff; --canvas: #f6f8fb; --line: #e4e7ec;
+    --surface: #ffffff; --canvas: #f6f8fb; --line: #e4e7ec; --text-on-brand: #ffffff;
     --space-2: 8px; --space-4: 16px; --space-6: 24px; --radius-md: 8px;
   }
   * { box-sizing: border-box; }
@@ -116,9 +116,12 @@ const demoHtml = (withTheme) => `<!DOCTYPE html>
   /* 意図的な野良値: 13px はどのトークンにも一致せず 4px グリッドからも外れる */
   #cta {
     padding: 13px 20px; border: 0; border-radius: 10px; cursor: pointer;
-    background: var(--brand-600); color: #fff; font-size: 14px; font-weight: 700;
+    background: var(--brand-600); color: var(--text-on-brand); font-size: 14px; font-weight: 700;
   }
   .row { display: flex; gap: var(--space-4); align-items: center; margin-top: var(--space-4); }
+  /* ボタンの上を空けておく。バッジはボタンの上に出るので、表や見出しに重なると
+     下の文字が切れて見え、掲載画像として読みにくい */
+  .actions { margin-top: 208px; }
   table { width: 100%; border-collapse: collapse; margin-top: var(--space-4); }
   th, td { text-align: left; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
   th { color: var(--ink-500); font-weight: 600; font-size: 12px; }
@@ -150,8 +153,8 @@ const demoHtml = (withTheme) => `<!DOCTYPE html>
           <tr><td>Contoso</td><td>Starter</td><td>Trialing</td></tr>
           <tr><td>Fabrikam</td><td>Business</td><td>Active</td></tr>
         </table>
-        <div class="row"><button id="cta">Create invoice</button><span style="color:var(--ink-500)">or import a CSV</span></div>
       </div>
+      <div class="row actions"><button id="cta">Create invoice</button><span style="color:var(--ink-500)">or import a CSV</span></div>
     </section>
   </main>
 </body></html>`;
