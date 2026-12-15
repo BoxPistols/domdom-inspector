@@ -452,6 +452,19 @@ test('CSS 変数の辞書: oklch の色と --spacing の倍数がバッジに一
     expect(text.split(name).length - 1, `${name} は 1 回だけ出る`).toBe(1);
   }
   expect(await tokenHitText(page)).not.toContain('--color-blue-500');
+  // oklch の値は #hex で出す。元の値は、固定したときだけ画面に見える (要素の有無でなく描画を見る)
+  expect(text).toContain('#2b7fff');
+  const visibleOrig = () =>
+    page.evaluate(() => {
+      const host = document.querySelector('domdom-inspector-overlay') as (Element & { __openRoot?: ShadowRoot }) | null;
+      const root = host?.__openRoot ?? host?.shadowRoot ?? null;
+      return [...(root?.querySelectorAll('.badge .chip .orig') ?? [])]
+        .filter((e) => e.getBoundingClientRect().width > 0)
+        .map((e) => e.textContent);
+    });
+  expect(await visibleOrig()).toEqual([]);
+  await page.click('#btn');
+  await expect.poll(visibleOrig, { timeout: 3000 }).toContain('oklch(0.623 0.214 259.815)');
   await page.close();
 });
 

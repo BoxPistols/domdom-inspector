@@ -32,6 +32,8 @@ export interface DesignProp {
    * バッジ表示では使わないため省略可 (ページ全体スキャン時のみ付与)。
    */
   origin?: 'var' | 'literal' | 'inherited' | 'unknown';
+  /** value を lab() / oklch() などから #hex に直したときの元の値 (バッジを固定したときだけ隣に出す) */
+  rawValue?: string;
 }
 
 /** ホバー中の要素について収集した情報 */
