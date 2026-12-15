@@ -157,6 +157,12 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
    (https://developer.chrome.com/docs/webstore/program-policies/trader-verification-faq)
 5. Googleアカウントの2段階認証を有効にしておく(公開に必要)
 
+決めたこと(2026-12-15):
+
+- 公開には、普段のものと分けた公開専用のGoogleアカウントを使う。
+- デベロッパー名はBoxPistolsにする。プライバシーポリシーのURL(https://boxpistols.github.io/domdom-inspector/PRIVACY)とリポジトリにすでに出ている名前で、新しく個人の情報を出さずに済む。
+- 2026-08-02〜08-17のコミット91件の作者欄に残る個人のメールアドレスは、履歴を書き換えずに残す。書き換えにはforce pushが要り、`refs/pull/*`に古いコミットが残るので完全には消えず、手間と失敗の危険に見合わない。今のコミットはGitHubのnoreplyのアドレスで記録している。
+
 ---
 
 ## 4. 新規アイテムの作成とアップロード
