@@ -242,3 +242,86 @@ test('モードピルはトップフレームだけに出る (iframe の数だ�
 
   await page.close();
 });
+
+/**
+ * 親が iframe の中身を `document.open()` と `write()` で書くページ (w3schools の Tryit と同じ作り)。
+ * `document.open()` はその window のイベントの登録をすべて消すので、document_start で登録した
+ * inspector と bridge のリスナーが消え、ON にしてもバッジが出なかった (issue #51)。
+ */
+const DOCOPEN_PARENT_HTML = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>docopen parent</title></head>
+<body style="margin:0">
+  <button id="top-target" style="padding:16px">top frame</button>
+  <iframe id="w" style="width:400px;height:200px;border:0"></iframe>
+  <script>
+    window.__clicks = 0;
+    document.getElementById('top-target').addEventListener('click', function () { window.__clicks += 1; });
+    window.__write = function (label) {
+      var d = document.getElementById('w').contentDocument;
+      d.open();
+      d.write('<body style="margin:0"><button id="hit" style="padding:8px;margin:16px">' + label + '</button>' +
+        '<script>window.__clicks = 0; document.getElementById("hit").addEventListener("click", function () { window.__clicks += 1; });<\\/script></body>');
+      d.close();
+    };
+    window.__write('written');
+  </script>
+</body></html>`;
+
+async function openDocOpenFixture() {
+  const page = await context.newPage();
+  await page.route(`${FIXTURE_ORIGIN}/**`, (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: DOCOPEN_PARENT_HTML }),
+  );
+  await page.goto(`${FIXTURE_ORIGIN}/docopen`, { waitUntil: 'load' });
+  await page.waitForFunction(() => '__DOMDOM_INSPECTOR_LOADED__' in window);
+  const child = await childFrame(page, '#w');
+  await child.waitForFunction(() => '__DOMDOM_INSPECTOR_LOADED__' in window);
+  await child.waitForSelector('#hit');
+  return { page, child };
+}
+
+/** 子フレームの要素にマウスを置き直しながら、子の overlay が出るのを待つ (ON の伝わる時間を吸収する) */
+async function expectChildOverlay(child: Frame) {
+  await expect
+    .poll(
+      async () => {
+        await child.hover('#hit', { force: true });
+        return child.locator('domdom-inspector-overlay').count();
+      },
+      { timeout: 4000 },
+    )
+    .toBeGreaterThan(0);
+}
+
+test('document.open() で書いた iframe でも、ON で計測が効き、そこで押した Esc で全フレームが OFF になる', async () => {
+  const { page, child } = await openDocOpenFixture();
+
+  await toggleTopFrame(page);
+  await expectChildOverlay(child);
+  expect(await clickChildButton(child), 'ON の間は握りつぶされる').toBe(0);
+
+  // 書き直したフレームで Esc。上のクリックで子の要素が固定されているので、1 回目は固定を外し、
+  // 2 回目でモードが切れる。bridge のリスナーも生きていないと、全フレームへ OFF を配れない
+  for (let i = 0; i < 2; i++) {
+    await child.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  }
+  expect(await clickChildButton(child), 'OFF のあとは子でもクリックが通る').toBeGreaterThan(0);
+  await expect.poll(async () => clickTopButton(page), { timeout: 3000 }).toBeGreaterThan(0);
+
+  await page.close();
+});
+
+test('検査中に iframe の中身を document.open() で書き直されても、計測が続く', async () => {
+  const { page, child } = await openDocOpenFixture();
+
+  await toggleTopFrame(page);
+  await expectChildOverlay(child);
+
+  // ON のまま書き直す。window のリスナーが消えても、登録し直して握りつぶしが続くこと
+  await page.evaluate(() => (window as unknown as { __write: (l: string) => void }).__write('rewritten'));
+  await child.waitForSelector('#hit');
+  await expectChildOverlay(child);
+  expect(await clickChildButton(child), '書き直したあとも ON のまま').toBe(0);
+
+  await page.close();
+});

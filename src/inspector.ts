@@ -175,8 +175,7 @@ export class Inspector {
     if (this.enabled) this.disable();
   }
 
-  private enable() {
-    this.enabled = true;
+  private attachWindowListeners() {
     window.addEventListener('pointermove', this.onPointerMove, true);
     for (const type of ['click', 'pointerdown', 'pointerup', 'mousedown', 'mouseup'] as const) {
       window.addEventListener(type, this.onIntercept, true);
@@ -185,6 +184,32 @@ export class Inspector {
     window.addEventListener('scroll', this.onViewportChange, true);
     // resize / ズームでも枠が旧サイズのまま残るため同じ扱いにする
     window.addEventListener('resize', this.onViewportChange, true);
+  }
+
+  private detachWindowListeners() {
+    window.removeEventListener('pointermove', this.onPointerMove, true);
+    for (const type of ['click', 'pointerdown', 'pointerup', 'mousedown', 'mouseup'] as const) {
+      window.removeEventListener(type, this.onIntercept, true);
+    }
+    window.removeEventListener('keydown', this.onKeyDown, true);
+    window.removeEventListener('scroll', this.onViewportChange, true);
+    window.removeEventListener('resize', this.onViewportChange, true);
+  }
+
+  /**
+   * window のイベントの登録をやり直す。`document.open()` はその window のイベントの登録を
+   * すべて消す (HTML の仕様)。検査中に iframe の中身を書き直されると、ON のままマウスにも
+   * Esc にも反応しなくなる (issue #51)。OFF なら何もしない
+   */
+  rebindListeners() {
+    if (!this.enabled) return;
+    this.detachWindowListeners();
+    this.attachWindowListeners();
+  }
+
+  private enable() {
+    this.enabled = true;
+    this.attachWindowListeners();
 
     // **3 状態を区別する。** 以前は devMode の 2 分岐で、React が無い素の HTML ページでも
     // 「本番ビルドだから出ない」と説明していた (理由が嘘)。
@@ -231,13 +256,7 @@ export class Inspector {
     cancelAnimationFrame(this.rafId);
     // 選択中要素の監視も必ず外す。残すと OFF 後にコールバックが枠を描き直す
     this.stopObservingLive();
-    window.removeEventListener('pointermove', this.onPointerMove, true);
-    for (const type of ['click', 'pointerdown', 'pointerup', 'mousedown', 'mouseup'] as const) {
-      window.removeEventListener(type, this.onIntercept, true);
-    }
-    window.removeEventListener('keydown', this.onKeyDown, true);
-    window.removeEventListener('scroll', this.onViewportChange, true);
-    window.removeEventListener('resize', this.onViewportChange, true);
+    this.detachWindowListeners();
     this.overlay.hideAll();
     // ピルは announce 側のフレームしか持たない (出していないものを消しに行かない)
     if (this.options.announce !== false) this.overlay.hideModePill();

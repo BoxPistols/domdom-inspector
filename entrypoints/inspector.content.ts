@@ -1,3 +1,4 @@
+import { watchDocumentReplaced } from '../src/documentReplaced';
 import { installHook } from '../src/hook';
 import { Inspector } from '../src/inspector';
 import { findMuiTheme, findMuiThemeFromDom } from '../src/muiTheme';
@@ -114,21 +115,46 @@ export default defineContentScript({
       ].join('#');
     /**
      * CSS変数の辞書 (issue #32) と、それを読んだときの入力の目印。
-     * **読むのは検査がオンのときだけ**で、`<html>`の属性とstylesheetの数が前と同じなら読み直さない。
-     * 読み取りは :root の computed style を全部なめ、長さを測る要素を 1 つ足して外すので、
-     * commit のたびに走らせると、検査していないページでも重くなりページの MutationObserver も反応する。
-     * ダークへの切り替えは`<html>`の class か data 属性で行うページが多い (github.com、
-     * ui.shadcn.com、mui.com で確かめた) ので、この目印で拾える
+     * **読むのは検査がオンのときだけ**で、目印が前と同じなら読み直さない。読み取りは :root の
+     * computed style を全部なめ、長さを測る要素を 1 つ足して外すので、commit のたびに走らせると、
+     * 検査していないページでも重くなり、ページの MutationObserver も反応する。
+     * 目印は、配色の切り替えに使われるもの: `<html>` と `<body>` の属性 (class・data 属性)、
+     * OS の配色の設定 (prefers-color-scheme)、stylesheet の数。目印を作るのは 0.02ms 以下
      */
     let cssVarDict: TokenDict = EMPTY_TOKEN_DICT;
     let cssVarInputs = '';
-    const cssVarInputsNow = () => {
-      const root = document.documentElement;
-      return [document.styleSheets.length, ...Array.from(root.attributes, (a) => `${a.name}=${a.value}`)].join('|');
-    };
+    const attrsOf = (el: Element | null) => (el ? Array.from(el.attributes, (a) => `${a.name}=${a.value}`).join(' ') : '');
+    const cssVarInputsNow = () =>
+      [
+        document.styleSheets.length,
+        matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+        attrsOf(document.documentElement),
+        attrsOf(document.body),
+      ].join('|');
     /** 合わせた辞書を作り直す必要があるかの目印 (MUI 側の署名 + CSS変数を読み直した回数) */
     let cssVarReads = 0;
     let mergedKey = '';
+    /** 直近に見つけた MUI のテーマの辞書。CSS変数だけを読み直したときに合わせ直すため */
+    let muiDict: TokenDict = EMPTY_TOKEN_DICT;
+    const refreshCssVars = () => {
+      if (!inspector.isEnabled()) return;
+      const inputs = cssVarInputsNow();
+      if (inputs === cssVarInputs) return;
+      cssVarInputs = inputs;
+      try {
+        cssVarDict = readRootCssVarTokens(document);
+      } catch {
+        cssVarDict = EMPTY_TOKEN_DICT;
+      }
+      cssVarReads += 1;
+    };
+    const remergeTokens = () => {
+      const key = `${signatureOf(muiDict)}#${cssVarReads}`;
+      if (key === mergedKey) return;
+      mergedKey = key;
+      themeTokens = mergeTokenDicts(muiDict, cssVarDict);
+      pushMergedTokens();
+    };
     const attemptThemeExtract = () => {
       if (!autoTheme) return;
       const now = Date.now();
@@ -158,24 +184,9 @@ export default defineContentScript({
       }
       // 2 つめの供給元: ページの :root の CSS 変数 (issue #32)。MUI のテーマを先に置くので、
       // MUI のページの照合の結果は変わらない (同じ距離なら先のものが勝つ)
-      if (inspector.isEnabled()) {
-        const inputs = cssVarInputsNow();
-        if (inputs !== cssVarInputs) {
-          cssVarInputs = inputs;
-          try {
-            cssVarDict = readRootCssVarTokens(document);
-          } catch {
-            cssVarDict = EMPTY_TOKEN_DICT;
-          }
-          cssVarReads += 1;
-        }
-      }
-      const key = `${signatureOf(dict)}#${cssVarReads}`;
-      if (key !== mergedKey) {
-        mergedKey = key;
-        themeTokens = mergeTokenDicts(dict, cssVarDict);
-        pushMergedTokens();
-      }
+      muiDict = dict;
+      refreshCssVars();
+      remergeTokens();
       // トーストは今までどおり MUI のテーマを見つけたときだけ出す (CSS変数はバッジにだけ出す)
       if (!dict.colors.length && !dict.sizes.length) return;
       const signature = signatureOf(dict);
@@ -203,6 +214,22 @@ export default defineContentScript({
     const extractSoon = () => {
       setTimeout(attemptThemeExtract, 0);
     };
+    /**
+     * 検査中のマウスの動きで、CSS変数の目印を見直す (300ms に 1 回まで)。React の無いページでは
+     * commit が来ないので、これが無いと、検査中に配色を切り替えても次に検査をオンにするまで
+     * 古い辞書のまま照合していた (2026-12-16、prefers-color-scheme・`<html>`の class・
+     * `<body>`の class の 3 通りで確かめた)
+     */
+    let cssVarCheckedAt = 0;
+    const onPointerMoveForVars = () => {
+      if (!inspector.isEnabled()) return;
+      const now = Date.now();
+      if (now - cssVarCheckedAt < 300) return;
+      cssVarCheckedAt = now;
+      refreshCssVars();
+      remergeTokens();
+    };
+    window.addEventListener('pointermove', onPointerMoveForVars, { capture: true, passive: true });
     hookState.onCommit(() => attemptThemeExtract());
     // mid-page 注入 (production の「現在のサイトで有効化」) では commit が来ないことが
     // あるため、注入直後にも一度 DOM 経由で試す
@@ -213,17 +240,14 @@ export default defineContentScript({
     // **Esc は押されたフレームの window にしか届かない** (各フレームが独立に所有する)。
     // モードが切れたら onStateChange → broadcastState が全フレームへ OFF を配るので、
     // 親で押しても iframe が ON のまま残ることはない (issue #14)。
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.key !== 'Escape') return;
-        if (inspector.onEscape()) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        }
-      },
-      true,
-    );
+    const onEscapeKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (inspector.onEscape()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener('keydown', onEscapeKey, true);
 
     // 右クリックされた要素を控える。contextMenus API は座標も要素も渡さないため、
     // これが無いとメニュー項目が「どの要素に対する操作か」を知りようがない。
@@ -238,29 +262,26 @@ export default defineContentScript({
      * 「ユーザーが右クリックした要素に対してしか作用しない」に絞る。
      */
     const CONTEXT_TARGET_TTL_MS = 15000;
-    window.addEventListener(
-      'contextmenu',
-      (event) => {
-        // **信頼済みイベントに限る。** ページは dispatchEvent で contextmenu を合成できるが
-        // isTrusted は付けられないので、合成イベントで対象を仕込むことはできない
-        if (!event.isTrusted) return;
-        // composedPath()[0] は open shadow root の内側の実要素を返す。event.target は
-        // shadow 境界で再ターゲットされてホストになるため、これが無いと Web Components の
-        // 内部を右クリックしてもホストの値が出る (closed root では仕様上ホストのまま)
-        const inner = event.composedPath?.()[0];
-        const t = inner instanceof Element ? inner : event.target;
-        contextTarget = t instanceof Element ? t : null;
-        contextAt = Date.now();
-      },
-      { capture: true, passive: true },
-    );
+    const onContextMenu = (event: MouseEvent) => {
+      // **信頼済みイベントに限る。** ページは dispatchEvent で contextmenu を合成できるが
+      // isTrusted は付けられないので、合成イベントで対象を仕込むことはできない
+      if (!event.isTrusted) return;
+      // composedPath()[0] は open shadow root の内側の実要素を返す。event.target は
+      // shadow 境界で再ターゲットされてホストになるため、これが無いと Web Components の
+      // 内部を右クリックしてもホストの値が出る (closed root では仕様上ホストのまま)
+      const inner = event.composedPath?.()[0];
+      const t = inner instanceof Element ? inner : event.target;
+      contextTarget = t instanceof Element ? t : null;
+      contextAt = Date.now();
+    };
+    window.addEventListener('contextmenu', onContextMenu, { capture: true, passive: true });
     /** 控えた対象がまだ有効か (信頼済みの右クリック直後のみ) */
     const freshContextTarget = (): Element | null => {
       if (!contextTarget || Date.now() - contextAt > CONTEXT_TARGET_TTL_MS) return null;
       return contextTarget;
     };
 
-    window.addEventListener('message', (event: MessageEvent) => {
+    const onBridgeMessage = (event: MessageEvent) => {
       if (event.source !== window) return;
       const data = event.data;
       if (!data || data.source !== BRIDGE_SOURCE) return;
@@ -292,6 +313,21 @@ export default defineContentScript({
           extractSoon();
         }
       }
+    };
+    window.addEventListener('message', onBridgeMessage);
+
+    // `document.open()` で中身を書き直されると、上の 3 つと検査中のリスナーが消える
+    // (issue #51)。消えたら登録し直す。同じ関数を外してから足すので、二重には付かない
+    watchDocumentReplaced(document, () => {
+      window.removeEventListener('keydown', onEscapeKey, true);
+      window.addEventListener('keydown', onEscapeKey, true);
+      window.removeEventListener('contextmenu', onContextMenu, { capture: true });
+      window.addEventListener('contextmenu', onContextMenu, { capture: true, passive: true });
+      window.removeEventListener('message', onBridgeMessage);
+      window.addEventListener('message', onBridgeMessage);
+      window.removeEventListener('pointermove', onPointerMoveForVars, { capture: true });
+      window.addEventListener('pointermove', onPointerMoveForVars, { capture: true, passive: true });
+      inspector.rebindListeners();
     });
 
     // **リスナ登録が済んだことを bridge に知らせる。**
