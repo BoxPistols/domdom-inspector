@@ -301,7 +301,7 @@ export class Overlay {
           chip.append(varEl);
           chip.append(el('span', 'raw', p.value));
         } else {
-          chip.append(el('span', undefined, p.value));
+          chip.append(el('span', 'val', p.value));
         }
         // Figma トークン照合: 一致ならトークン名、外れなら野良値警告 + 最近傍
         const token = annotations.get(p.label) ?? null;
