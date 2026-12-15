@@ -185,6 +185,32 @@ async function badgeText(page: Page): Promise<string> {
 }
 
 /**
+ * バッジのうち**由来 (実装で宣言された変数名) の表示だけ**を読む。CSS変数を照合の辞書にしてから
+ * (issue #32)、値が一致した変数の名前は別の要素 (`.tk.ok`) に出る。由来の誤答を見るテストは
+ * こちらで判定しないと、正しい値の一致を由来の誤答と取り違える
+ */
+async function provenanceText(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const host = document.querySelector('domdom-inspector-overlay') as
+      | (Element & { __openRoot?: ShadowRoot })
+      | null;
+    const root = host?.__openRoot ?? host?.shadowRoot ?? null;
+    return [...(root?.querySelectorAll('.badge .chip .var') ?? [])].map((e) => e.textContent).join(' ');
+  });
+}
+
+/** バッジのうち、辞書に値が一致したトークン名の表示だけを読む */
+async function tokenHitText(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const host = document.querySelector('domdom-inspector-overlay') as
+      | (Element & { __openRoot?: ShadowRoot })
+      | null;
+    const root = host?.__openRoot ?? host?.shadowRoot ?? null;
+    return [...(root?.querySelectorAll('.badge .chip .tk.ok') ?? [])].map((e) => e.textContent).join(' ');
+  });
+}
+
+/**
  * 核心パス: inspector active → hover → overlay custom element が DOM に現れる。
  * toggle 前は未存在、hover 後に出現という双方向で因果を確認する。
  */
@@ -364,12 +390,12 @@ test('カスケードの勝者だけを由来として出す (:where / @layer)',
   await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 3000 });
   await expect.poll(() => badgeText(page), { timeout: 3000 }).toContain('--right');
   // :where() の中身を数えていた頃はこちらが出ていた
-  expect(await badgeText(page)).not.toContain('--wrong');
+  expect(await provenanceText(page)).not.toContain('--wrong');
 
   await page.hover('#chip');
   await expect.poll(() => badgeText(page), { timeout: 3000 }).toContain('--unlayered');
   // @layer を素通りしていた頃はこちらが出ていた
-  expect(await badgeText(page)).not.toContain('--layered');
+  expect(await provenanceText(page)).not.toContain('--layered');
 
   // ③ **値が同じで変数名だけが嘘**になる形 (監査が blocker 級として実測したもの)。
   // レイヤ内の .a.b (0,2,0) が非レイヤの .only (0,1,0) より specificity は高いが、
@@ -377,10 +403,53 @@ test('カスケードの勝者だけを由来として出す (:where / @layer)',
   await page.hover('#samecolor');
   await expect.poll(() => badgeText(page), { timeout: 3000 }).toContain('#008000');
   expect(
-    await badgeText(page),
+    await provenanceText(page),
     '由来でない変数名 (--same-green) を由来として出してはいけない',
   ).not.toContain('--same-green');
+  // 値は :root の --same-green と同じなので、辞書との**値の一致**としては出る (issue #32)。
+  // 由来とは別の要素に出ることまでを確かめる
+  expect(await tokenHitText(page)).toContain('--same-green');
 
+  await page.close();
+});
+
+/**
+ * CSS 変数を照合の辞書にする (issue #32)。MUI の無い Tailwind v4 の形のページ:
+ * 色は oklch で宣言され Chrome は computed を oklch のまま返す。余白は `calc(var(--spacing) * n)`。
+ * 辞書は拡張がページの :root から自力で作る (テスト専用の注入は無い)。
+ */
+const TAILWIND_V4_FIXTURE_HTML = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tailwind v4 shape</title>
+<style>
+  :root {
+    --color-blue-500: oklch(62.3% 0.214 259.815);
+    --color-white: #fff;
+    --spacing: 0.25rem;
+    --radius-md: 0.375rem;
+    --text-sm: 0.875rem;
+  }
+  .btn {
+    color: var(--color-white);
+    background-color: var(--color-blue-500);
+    padding: calc(var(--spacing) * 4);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    margin: 0;
+  }
+</style></head>
+<body style="margin:0"><button id="btn" class="btn">Tailwind</button></body></html>`;
+
+test('CSS 変数の辞書: oklch の色と --spacing の倍数がバッジに一致として出る', async () => {
+  const page = await openFixture(TAILWIND_V4_FIXTURE_HTML);
+  await activate(page);
+  await page.hover('#btn');
+  await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 3000 });
+  await expect.poll(() => tokenHitText(page), { timeout: 4000 }).toContain('--color-blue-500');
+  const hits = await tokenHitText(page);
+  expect(hits).toContain('--color-white');
+  expect(hits).toContain('--spacing × 4');
+  expect(hits).toContain('--radius-md');
+  expect(hits).toContain('--text-sm');
   await page.close();
 });
 

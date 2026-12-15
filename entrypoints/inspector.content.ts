@@ -3,7 +3,8 @@ import { Inspector } from '../src/inspector';
 import { findMuiTheme, findMuiThemeFromDom } from '../src/muiTheme';
 import { Overlay } from '../src/overlay';
 import { DEV_MATCHES } from '../src/matches';
-import { EMPTY_TOKEN_DICT, parseMuiTheme, remToPx, type TokenDict } from '../src/tokenDict';
+import { readRootCssVarTokens } from '../src/cssVarTokens';
+import { EMPTY_TOKEN_DICT, mergeTokenDicts, parseMuiTheme, remToPx, type TokenDict } from '../src/tokenDict';
 import { BRIDGE_SOURCE, DEFAULT_SETTINGS, DEFAULT_STRINGS, PAGE_SOURCE } from '../src/types';
 
 /**
@@ -111,6 +112,15 @@ export default defineContentScript({
         dict.colors.slice(0, 3).map((c) => `${c.name}:${c.r},${c.g},${c.b},${c.a}`).join('|'),
         dict.sizes.slice(0, 3).map((s) => `${s.name}:${s.px}`).join('|'),
       ].join('#');
+    /**
+     * 合わせた辞書の署名は全件で取る。CSS変数はダークへの切り替えで値だけが変わり、
+     * 件数と先頭の数件では変化を拾えない
+     */
+    const fullSignatureOf = (dict: TokenDict) =>
+      dict.colors.map((c) => `${c.name}:${c.r},${c.g},${c.b},${c.a}`).join('|') +
+      '#' +
+      dict.sizes.map((s) => `${s.name}:${s.px}`).join('|');
+    let mergedSignature = '';
     const attemptThemeExtract = () => {
       if (!autoTheme) return;
       const now = Date.now();
@@ -127,22 +137,37 @@ export default defineContentScript({
         return;
       }
       themeAttemptAt = now;
-      let dict: TokenDict;
+      let dict: TokenDict = EMPTY_TOKEN_DICT;
       try {
         const theme = findMuiTheme(hookState.roots) ?? findMuiThemeFromDom();
-        if (!theme) return;
-        const rootStyle = getComputedStyle(document.documentElement);
-        dict = parseMuiTheme(theme, (name) => remToPx(rootStyle.getPropertyValue(name), rootStyle.fontSize));
+        if (theme) {
+          const rootStyle = getComputedStyle(document.documentElement);
+          dict = parseMuiTheme(theme, (name) => remToPx(rootStyle.getPropertyValue(name), rootStyle.fontSize));
+        }
       } catch {
-        // 壊れた Fiber / getter が throw するテーマでも抽出を恒久停止させない
-        return;
+        // 壊れた Fiber / getter が throw するテーマでも、CSS変数の辞書は作る
+        dict = EMPTY_TOKEN_DICT;
       }
+      // 2 つめの供給元: ページの :root の CSS 変数 (issue #32)。MUI のテーマを先に置くので、
+      // MUI のページの照合の結果は変わらない (同じ距離なら先のものが勝つ)
+      let cssVarDict: TokenDict = EMPTY_TOKEN_DICT;
+      try {
+        cssVarDict = readRootCssVarTokens(document);
+      } catch {
+        cssVarDict = EMPTY_TOKEN_DICT;
+      }
+      const merged = mergeTokenDicts(dict, cssVarDict);
+      const mergedSig = fullSignatureOf(merged);
+      if (mergedSig !== mergedSignature) {
+        mergedSignature = mergedSig;
+        themeTokens = merged;
+        pushMergedTokens();
+      }
+      // トーストは今までどおり MUI のテーマを見つけたときだけ出す (CSS変数はバッジにだけ出す)
       if (!dict.colors.length && !dict.sizes.length) return;
       const signature = signatureOf(dict);
       if (signature === themeSignature) return;
       themeSignature = signature;
-      themeTokens = dict;
-      pushMergedTokens();
       const message = strings.themeTokensLoaded
         .replace('{colors}', String(dict.colors.length))
         .replace('{sizes}', String(dict.sizes.length));

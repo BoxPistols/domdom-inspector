@@ -1,4 +1,5 @@
 import { extractPxValues } from './tokenLint';
+import { parseCssColor4 } from './colorSpace';
 import type { DesignProp } from './types';
 
 /**
@@ -46,7 +47,10 @@ export interface TokenDict {
 
 export const EMPTY_TOKEN_DICT: TokenDict = { colors: [], sizes: [] };
 
-/** #rgb / #rrggbb / #rrggbbaa / rgb() / rgba() を {r,g,b,a} に正規化。非対応は null */
+/**
+ * #rgb / #rrggbb / #rrggbbaa / rgb() / rgba() と、CSS Color 4 の形 (lab / lch / oklab /
+ * oklch / color(srgb)) と hsl() を {r,g,b,a} に正規化。非対応は null
+ */
 export function parseColor(value: string): { r: number; g: number; b: number; a: number } | null {
   const t = value.trim();
   const hex = t.match(/^#([0-9a-f]{3,8})$/i)?.[1];
@@ -73,7 +77,10 @@ export function parseColor(value: string): { r: number; g: number; b: number; a:
       a: m[4] === undefined ? 1 : parseFloat(m[4]),
     };
   }
-  return null;
+  // CSS変数の値には名前の色も入る。照合に意味のある白と黒だけ読む (透明は照合の対象外)
+  if (/^white$/i.test(t)) return { r: 255, g: 255, b: 255, a: 1 };
+  if (/^black$/i.test(t)) return { r: 0, g: 0, b: 0, a: 1 };
+  return parseCssColor4(t);
 }
 
 /** "8px" / "0.5rem" / 8 を px 数値に。非対応 (%, auto, calc…) は null */
@@ -341,12 +348,26 @@ export interface ColorMatch {
 export type ColorRole = 'color' | 'bg';
 
 /**
+ * CSS変数の名前の役割の手がかり。GitHub (Primer) では同じ #1f2328 に
+ * `--codeMirror-matchingBracket-fgColor` と `--fgColor-default` が、白に `--bgColor-white` と
+ * `--fgColor-onEmphasis` が並ぶ (2026-12-16 実測)。文字の色に背景の名前を出さないための重み。
+ */
+function cssVarRolePenalty(name: string, role: ColorRole): number {
+  const bg = /bg|background|surface|canvas|backdrop/i.test(name);
+  const fg = /fg|foreground|text|ink|font/i.test(name);
+  const other = /border|outline|ring|shadow|stroke|divider/i.test(name);
+  if (role === 'bg') return bg && !fg ? 0 : other ? 2 : fg ? 3 : 1;
+  return fg && !bg ? 0 : other ? 2 : bg ? 3 : 1;
+}
+
+/**
  * 役割に合わない名前ほど大きい値。白が`palette.background.paper`と
  * `palette.primary.contrastText`の両方に一致するとき、背景には前者、文字には
  * text系を出す。役割が分からなければ0で、辞書の並び順のまま先勝ちにする。
  */
 function rolePenalty(name: string, role: ColorRole | undefined): number {
   if (!role) return 0;
+  if (name.startsWith('--')) return cssVarRolePenalty(name, role);
   const background = /(^|\.)background\./.test(name);
   const text = /(^|\.)text\./.test(name);
   const contrast = /\.contrastText$/.test(name);
@@ -373,7 +394,15 @@ export function matchColor(dict: TokenDict, cssValue: string, role?: ColorRole):
     }
     if (d <= COLOR_HIT) {
       const key = rolePenalty(t.name, role) * (COLOR_HIT + 1) + d;
-      if (key < hitKey) {
+      const isVar = t.name.startsWith('--');
+      const hitIsVar = hit !== null && hit.name.startsWith('--');
+      // MUI のテーマの名前が 1 つでも一致したら、CSS 変数の名前は出さない (issue #32 の決定:
+      // MUI のページの結果を変えない)。MUI の名前どうしは今までどおり重みと並び順で決める
+      if (isVar && hit !== null && !hitIsVar) continue;
+      // 重みも距離も同じ CSS 変数どうしなら、短い名前を出す。基本のトークン
+      // (`--fgColor-default`) は、部品ごとの別名 (`--codeMirror-...-fgColor`) より短い
+      const shorterVar = isVar && hit !== null && hitIsVar && key === hitKey && t.name.length < hit.name.length;
+      if (key < hitKey || shorterVar || (!isVar && hitIsVar)) {
         hitKey = key;
         hit = t;
       }
