@@ -3,7 +3,8 @@ import { Inspector } from '../src/inspector';
 import { findMuiTheme, findMuiThemeFromDom } from '../src/muiTheme';
 import { Overlay } from '../src/overlay';
 import { DEV_MATCHES } from '../src/matches';
-import { EMPTY_TOKEN_DICT, parseMuiTheme, remToPx, type TokenDict } from '../src/tokenDict';
+import { readRootCssVarTokens } from '../src/cssVarTokens';
+import { EMPTY_TOKEN_DICT, mergeTokenDicts, parseMuiTheme, remToPx, type TokenDict } from '../src/tokenDict';
 import { BRIDGE_SOURCE, DEFAULT_SETTINGS, DEFAULT_STRINGS, PAGE_SOURCE } from '../src/types';
 
 /**
@@ -111,6 +112,23 @@ export default defineContentScript({
         dict.colors.slice(0, 3).map((c) => `${c.name}:${c.r},${c.g},${c.b},${c.a}`).join('|'),
         dict.sizes.slice(0, 3).map((s) => `${s.name}:${s.px}`).join('|'),
       ].join('#');
+    /**
+     * CSS変数の辞書 (issue #32) と、それを読んだときの入力の目印。
+     * **読むのは検査がオンのときだけ**で、`<html>`の属性とstylesheetの数が前と同じなら読み直さない。
+     * 読み取りは :root の computed style を全部なめ、長さを測る要素を 1 つ足して外すので、
+     * commit のたびに走らせると、検査していないページでも重くなりページの MutationObserver も反応する。
+     * ダークへの切り替えは`<html>`の class か data 属性で行うページが多い (github.com、
+     * ui.shadcn.com、mui.com で確かめた) ので、この目印で拾える
+     */
+    let cssVarDict: TokenDict = EMPTY_TOKEN_DICT;
+    let cssVarInputs = '';
+    const cssVarInputsNow = () => {
+      const root = document.documentElement;
+      return [document.styleSheets.length, ...Array.from(root.attributes, (a) => `${a.name}=${a.value}`)].join('|');
+    };
+    /** 合わせた辞書を作り直す必要があるかの目印 (MUI 側の署名 + CSS変数を読み直した回数) */
+    let cssVarReads = 0;
+    let mergedKey = '';
     const attemptThemeExtract = () => {
       if (!autoTheme) return;
       const now = Date.now();
@@ -127,22 +145,42 @@ export default defineContentScript({
         return;
       }
       themeAttemptAt = now;
-      let dict: TokenDict;
+      let dict: TokenDict = EMPTY_TOKEN_DICT;
       try {
         const theme = findMuiTheme(hookState.roots) ?? findMuiThemeFromDom();
-        if (!theme) return;
-        const rootStyle = getComputedStyle(document.documentElement);
-        dict = parseMuiTheme(theme, (name) => remToPx(rootStyle.getPropertyValue(name), rootStyle.fontSize));
+        if (theme) {
+          const rootStyle = getComputedStyle(document.documentElement);
+          dict = parseMuiTheme(theme, (name) => remToPx(rootStyle.getPropertyValue(name), rootStyle.fontSize));
+        }
       } catch {
-        // 壊れた Fiber / getter が throw するテーマでも抽出を恒久停止させない
-        return;
+        // 壊れた Fiber / getter が throw するテーマでも、CSS変数の辞書は作る
+        dict = EMPTY_TOKEN_DICT;
       }
+      // 2 つめの供給元: ページの :root の CSS 変数 (issue #32)。MUI のテーマを先に置くので、
+      // MUI のページの照合の結果は変わらない (同じ距離なら先のものが勝つ)
+      if (inspector.isEnabled()) {
+        const inputs = cssVarInputsNow();
+        if (inputs !== cssVarInputs) {
+          cssVarInputs = inputs;
+          try {
+            cssVarDict = readRootCssVarTokens(document);
+          } catch {
+            cssVarDict = EMPTY_TOKEN_DICT;
+          }
+          cssVarReads += 1;
+        }
+      }
+      const key = `${signatureOf(dict)}#${cssVarReads}`;
+      if (key !== mergedKey) {
+        mergedKey = key;
+        themeTokens = mergeTokenDicts(dict, cssVarDict);
+        pushMergedTokens();
+      }
+      // トーストは今までどおり MUI のテーマを見つけたときだけ出す (CSS変数はバッジにだけ出す)
       if (!dict.colors.length && !dict.sizes.length) return;
       const signature = signatureOf(dict);
       if (signature === themeSignature) return;
       themeSignature = signature;
-      themeTokens = dict;
-      pushMergedTokens();
       const message = strings.themeTokensLoaded
         .replace('{colors}', String(dict.colors.length))
         .replace('{sizes}', String(dict.sizes.length));
@@ -154,6 +192,16 @@ export default defineContentScript({
       } else {
         pendingThemeToast = message;
       }
+    };
+    /**
+     * 操作 (トグル・全フレームへの ON・右クリック) の直後の取得は、次のタスクに回す。
+     * 同じタスクで取得すると、ON を全フレームへ配る依頼 (bridge への postMessage) が
+     * 取得が終わるまで出ていかず、子フレームが ON になるのが遅れる。CSS変数を読むように
+     * した後、e2e の「トップだけに送っても iframe へ伝わる」が全件の実行で 12 回に 2 回
+     * 落ちた (main では 0 回)。次のタスクに回してからは 12 回とも通った (2026-12-16)
+     */
+    const extractSoon = () => {
+      setTimeout(attemptThemeExtract, 0);
     };
     hookState.onCommit(() => attemptThemeExtract());
     // mid-page 注入 (production の「現在のサイトで有効化」) では commit が来ないことが
@@ -223,13 +271,13 @@ export default defineContentScript({
       // **'tokens' (辞書注入) は受けない** — 上の宣言部のコメントと issue #16 を参照。
       if (data.type === 'toggle') {
         inspector.toggle();
-        attemptThemeExtract();
+        extractSoon();
       }
       // 冪等 ON / OFF。**タブ内の全フレームへ配られる**ので、ここが冪等でないと
       // フレーム間で位相が反転する (issue #14)
       if (data.type === 'inspect-on') {
         applyRemoteState(() => inspector.enableOnly());
-        attemptThemeExtract();
+        extractSoon();
       }
       if (data.type === 'inspect-off') {
         applyRemoteState(() => inspector.disableOnly());
@@ -241,7 +289,7 @@ export default defineContentScript({
         const target = freshContextTarget();
         if (target) {
           inspector.inspectAt(target);
-          attemptThemeExtract();
+          extractSoon();
         }
       }
     });

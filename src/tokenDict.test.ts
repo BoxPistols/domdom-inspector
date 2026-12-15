@@ -23,9 +23,13 @@ describe('parseColor', () => {
     expect(parseColor('rgba(0, 0, 0, 0.5)')).toEqual({ r: 0, g: 0, b: 0, a: 0.5 });
   });
 
-  it('非対応値は null (キーワード / hsl / calc)', () => {
+  it('非対応値は null (white と black 以外のキーワード / calc)', () => {
     expect(parseColor('red')).toBeNull();
-    expect(parseColor('hsl(200, 50%, 50%)')).toBeNull();
+    expect(parseColor('calc(1px + 2px)')).toBeNull();
+  });
+
+  it('hsl は読む (CSS変数の値に出る。形ごとの表は colorSpace.test.ts)', () => {
+    expect(parseColor('hsl(200, 50%, 50%)')).toEqual({ r: 64, g: 149, b: 191, a: 1 });
   });
 });
 
