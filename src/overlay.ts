@@ -307,7 +307,11 @@ export class Overlay {
         // Figma トークン照合: 一致ならトークン名、外れなら野良値警告 + 最近傍
         const token = annotations.get(p.label) ?? null;
         if (token?.kind === 'hit') {
-          chip.append(el('span', 'tk ok', token.names.join(', ')));
+          // 書かれた var() の名前と同じトークン名は、2 回並べても情報が増えないので出さない。
+          // :root の CSS 変数を辞書にしたので、var(--x) で書いた値はたいてい --x に一致する
+          const shown = this.settings.showVarNames && p.varName ? new Set(p.varNames ?? [p.varName]) : null;
+          const names = shown ? token.names.filter((n) => !shown.has(n)) : token.names;
+          if (names.length) chip.append(el('span', 'tk ok', names.join(', ')));
         } else if (token?.kind === 'miss') {
           const text = token.nearest
             ? this.strings.tokenNear.replace('{name}', token.nearest)
