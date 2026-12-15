@@ -454,6 +454,45 @@ test('CSS 変数の辞書: oklch の色と --spacing の倍数がバッジに一
 });
 
 /**
+ * CSS 変数の読み取りがページに与える影響 (issue #32)。読み取りは長さを測る要素を `<html>` に
+ * 足して外すので、ページの MutationObserver に見える。**検査がオフの間は一度も足さず**、
+ * オンにしたら 1 回の読み取りで 1 度だけ足して外す (変数ごとに足したり書き換えたりしない)。
+ */
+test('CSS 変数の読み取り: 検査がオフの間は測る要素を足さず、オンで 1 往復だけ足す', async () => {
+  const page = await openFixture(TAILWIND_V4_FIXTURE_HTML);
+  await page.evaluate(() => {
+    const w = window as unknown as { __probeAdds: number; __probeRemoves: number; __rootAttrs: number };
+    w.__probeAdds = 0;
+    w.__probeRemoves = 0;
+    w.__rootAttrs = 0;
+    const isProbe = (n: Node) => n instanceof HTMLElement && n.style.left === '-99999px';
+    new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === 'attributes') w.__rootAttrs++;
+        for (const n of m.addedNodes) if (isProbe(n)) w.__probeAdds++;
+        for (const n of m.removedNodes) if (isProbe(n)) w.__probeRemoves++;
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+  });
+  // 注入直後の取得 (1 秒後) と間引きの窓 (2 秒) が過ぎるまで待つ。オフのままなので 0 のはず
+  await page.waitForTimeout(3500);
+  const counts = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __probeAdds: number; __probeRemoves: number; __rootAttrs: number };
+      return { adds: w.__probeAdds, removes: w.__probeRemoves, attrs: w.__rootAttrs };
+    });
+  expect(await counts()).toEqual({ adds: 0, removes: 0, attrs: 0 });
+
+  await activate(page);
+  await page.hover('#btn');
+  await expect.poll(() => tokenHitText(page), { timeout: 4000 }).toContain('--spacing × 4');
+  const after = await counts();
+  expect(after.adds).toBe(1);
+  expect(after.removes).toBe(1);
+  await page.close();
+});
+
+/**
  * 【他拡張との共存】React DevTools のグローバルフックを奪わないこと。
  *
  * RDT の installHook は `if (target.hasOwnProperty('__REACT_DEVTOOLS_GLOBAL_HOOK__')) return;`

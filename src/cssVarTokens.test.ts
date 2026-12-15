@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCssVarTokens, sizeCategoryOf, spacingMultipleName, SPACING_MULTIPLES } from './cssVarTokens';
+import { lengthsToMeasure, parseCssVarTokens, sizeCategoryOf, spacingMultipleName, SPACING_MULTIPLES } from './cssVarTokens';
 import { matchColor, matchSize, mergeTokenDicts, type TokenDict } from './tokenDict';
 
 /** rem を 16px、calc(a * b) を掛け算で読むだけの、ブラウザの代わり */
@@ -135,5 +135,20 @@ describe('同じ値の CSS 変数が並んだときの名前の選び方 (GitHub
   it('MUI の名前が一致すれば、役割の合う CSS 変数があっても MUI の名前を出す', () => {
     const mui: TokenDict = { colors: [{ name: 'palette.primary.main', r: 255, g: 255, b: 255, a: 1 }], sizes: [] };
     expect(matchColor(mergeTokenDicts(mui, dict), 'rgb(255, 255, 255)', 'color')?.hit).toBe('palette.primary.main');
+  });
+});
+
+describe('lengthsToMeasure: ブラウザに測らせる変数だけを選ぶ', () => {
+  it('px・色・種類の分からない名前・相対単位・Tailwind の内部用は測らない', () => {
+    const entries = Object.entries({
+      '--spacing': '0.25rem',
+      '--radius-md': 'calc(0.25rem * 1.5)',
+      '--space-2': '8px',
+      '--color-red': '#f00',
+      '--header-height': '4rem',
+      '--space-fluid': '2vw',
+      '--tw-space-x-reverse': '0',
+    }).map(([name, value]) => ({ name, value }));
+    expect(lengthsToMeasure(entries).map((e) => e.name)).toEqual(['--spacing', '--radius-md']);
   });
 });

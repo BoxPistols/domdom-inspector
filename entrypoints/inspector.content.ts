@@ -113,14 +113,22 @@ export default defineContentScript({
         dict.sizes.slice(0, 3).map((s) => `${s.name}:${s.px}`).join('|'),
       ].join('#');
     /**
-     * 合わせた辞書の署名は全件で取る。CSS変数はダークへの切り替えで値だけが変わり、
-     * 件数と先頭の数件では変化を拾えない
+     * CSS変数の辞書 (issue #32) と、それを読んだときの入力の目印。
+     * **読むのは検査がオンのときだけ**で、`<html>`の属性とstylesheetの数が前と同じなら読み直さない。
+     * 読み取りは :root の computed style を全部なめ、長さを測る要素を 1 つ足して外すので、
+     * commit のたびに走らせると、検査していないページでも重くなりページの MutationObserver も反応する。
+     * ダークへの切り替えは`<html>`の class か data 属性で行うページが多い (github.com、
+     * ui.shadcn.com、mui.com で確かめた) ので、この目印で拾える
      */
-    const fullSignatureOf = (dict: TokenDict) =>
-      dict.colors.map((c) => `${c.name}:${c.r},${c.g},${c.b},${c.a}`).join('|') +
-      '#' +
-      dict.sizes.map((s) => `${s.name}:${s.px}`).join('|');
-    let mergedSignature = '';
+    let cssVarDict: TokenDict = EMPTY_TOKEN_DICT;
+    let cssVarInputs = '';
+    const cssVarInputsNow = () => {
+      const root = document.documentElement;
+      return [document.styleSheets.length, ...Array.from(root.attributes, (a) => `${a.name}=${a.value}`)].join('|');
+    };
+    /** 合わせた辞書を作り直す必要があるかの目印 (MUI 側の署名 + CSS変数を読み直した回数) */
+    let cssVarReads = 0;
+    let mergedKey = '';
     const attemptThemeExtract = () => {
       if (!autoTheme) return;
       const now = Date.now();
@@ -150,17 +158,22 @@ export default defineContentScript({
       }
       // 2 つめの供給元: ページの :root の CSS 変数 (issue #32)。MUI のテーマを先に置くので、
       // MUI のページの照合の結果は変わらない (同じ距離なら先のものが勝つ)
-      let cssVarDict: TokenDict = EMPTY_TOKEN_DICT;
-      try {
-        cssVarDict = readRootCssVarTokens(document);
-      } catch {
-        cssVarDict = EMPTY_TOKEN_DICT;
+      if (inspector.isEnabled()) {
+        const inputs = cssVarInputsNow();
+        if (inputs !== cssVarInputs) {
+          cssVarInputs = inputs;
+          try {
+            cssVarDict = readRootCssVarTokens(document);
+          } catch {
+            cssVarDict = EMPTY_TOKEN_DICT;
+          }
+          cssVarReads += 1;
+        }
       }
-      const merged = mergeTokenDicts(dict, cssVarDict);
-      const mergedSig = fullSignatureOf(merged);
-      if (mergedSig !== mergedSignature) {
-        mergedSignature = mergedSig;
-        themeTokens = merged;
+      const key = `${signatureOf(dict)}#${cssVarReads}`;
+      if (key !== mergedKey) {
+        mergedKey = key;
+        themeTokens = mergeTokenDicts(dict, cssVarDict);
         pushMergedTokens();
       }
       // トーストは今までどおり MUI のテーマを見つけたときだけ出す (CSS変数はバッジにだけ出す)
@@ -179,6 +192,16 @@ export default defineContentScript({
       } else {
         pendingThemeToast = message;
       }
+    };
+    /**
+     * 操作 (トグル・全フレームへの ON・右クリック) の直後の取得は、次のタスクに回す。
+     * 同じタスクで取得すると、ON を全フレームへ配る依頼 (bridge への postMessage) が
+     * 取得が終わるまで出ていかず、子フレームが ON になるのが遅れる。CSS変数を読むように
+     * した後、e2e の「トップだけに送っても iframe へ伝わる」が全件の実行で 12 回に 2 回
+     * 落ちた (main では 0 回)。次のタスクに回してからは 12 回とも通った (2026-12-16)
+     */
+    const extractSoon = () => {
+      setTimeout(attemptThemeExtract, 0);
     };
     hookState.onCommit(() => attemptThemeExtract());
     // mid-page 注入 (production の「現在のサイトで有効化」) では commit が来ないことが
@@ -248,13 +271,13 @@ export default defineContentScript({
       // **'tokens' (辞書注入) は受けない** — 上の宣言部のコメントと issue #16 を参照。
       if (data.type === 'toggle') {
         inspector.toggle();
-        attemptThemeExtract();
+        extractSoon();
       }
       // 冪等 ON / OFF。**タブ内の全フレームへ配られる**ので、ここが冪等でないと
       // フレーム間で位相が反転する (issue #14)
       if (data.type === 'inspect-on') {
         applyRemoteState(() => inspector.enableOnly());
-        attemptThemeExtract();
+        extractSoon();
       }
       if (data.type === 'inspect-off') {
         applyRemoteState(() => inspector.disableOnly());
@@ -266,7 +289,7 @@ export default defineContentScript({
         const target = freshContextTarget();
         if (target) {
           inspector.inspectAt(target);
-          attemptThemeExtract();
+          extractSoon();
         }
       }
     });
