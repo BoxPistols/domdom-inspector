@@ -31,7 +31,9 @@ export default defineConfig({
     // 優れるため配線から外した。実装は温存 (issue #4/#5)。復活は CLAUDE.md 地雷3 の 4 点配線。
     commands: {
       'toggle-inspect': {
-        suggested_key: { default: 'Alt+Shift+I' },
+        // WindowsとLinuxのChromeはAlt+Shift+Iをフィードバックの送信に使っていて、重なるキーは
+        // 自動で割り当てられない (インストール直後に未割り当てになる)。Macでは重ならない
+        suggested_key: { default: 'Alt+I', mac: 'Alt+Shift+I' },
         description: '__MSG_cmdToggleInspect__',
       },
     },

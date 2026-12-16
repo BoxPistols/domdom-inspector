@@ -29,7 +29,7 @@ pnpm zip                      # → .output/domdom-inspector-<version>-chrome.zi
 2. Chrome で `chrome://extensions` を開く
 3. 右上「**デベロッパー モード**」を ON
 4. 「**パッケージ化されていない拡張機能を読み込む**」→ 解凍したフォルダを選択
-5. 任意のサイトで`Alt+Shift+I`(localhostは自動。その他はポップアップの
+5. 任意のサイトでショートカット(WindowsとLinuxは`Alt+I`、Macは`Option+Shift+I`。localhostは自動。その他はポップアップの
    「このページを検査」→ Chromeの確認で許可 → 使用可能)
 
 > 注: Chrome は zip を直接読み込めない(要解凍)。`.crx` 署名配布は鍵管理が要るため、
@@ -66,7 +66,7 @@ pnpm zip                      # → .output/domdom-inspector-<version>-chrome.zi
 2. デベロッパー登録($5、事業者かどうかの申告、2段階認証)と送信(手動操作。「3. デベロッパー登録」の節)
 3. **審査リスク: `*://*/*` 権限**の正当化 → 申請の権限説明に `SECURITY.md` の要旨を貼る
 4. **審査担当者向けメモ(テスト手順)を必ず書く** — 審査官が任意の公開サイトで
-   `Alt+Shift+I` を押しても、既定では何も起きない(localhost以外は、popupの
+   ショートカットを押しても、既定では何も起きない(localhost以外は、popupの
    「このページを検査」からChromeの許可確認に応じる必要がある)。手順を書かないと「動かない」と判定される。
    §5-0 の文例をそのまま使う
 5. 実機 QA(`docs/manual-verification-20260806.md` の③目視)
@@ -244,11 +244,11 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
 ```
 How to test:
 1. Install and open any public website.
-2. Click the extension icon, then press "Inspect this page" (or press Alt+Shift+I).
+2. Click the extension icon, then press "Inspect this page" (or press Alt+I; Option+Shift+I on Mac).
    No permission prompt appears: the extension uses activeTab for that one tab.
 3. Inspecting starts right away — just hover any element and a
    badge shows its measured design values. (Press Esc to exit; press "Inspect
-   this page" or Alt+Shift+I to start again.)
+   this page" or the shortcut to start again.)
 4. On localhost, or after turning on "Allow on all sites" in the popup, right-click
    any element and choose "Inspect this element" — same result without the keyboard.
 5. On a page built with MUI, the badge additionally shows design-token names

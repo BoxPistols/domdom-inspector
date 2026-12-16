@@ -2,6 +2,7 @@
 // 設定項目は置かない (表示設定は issue #12、トークン貼り付けは issue #13)。
 
 import { isUiLang, messageIn, uiStringsIn, type UiLang } from '../../src/localeStrings';
+import { isMacPlatform } from '../../src/platformKeys';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 type MsgKey = Parameters<typeof browser.i18n.getMessage>[0];
@@ -307,6 +308,10 @@ $('configureShortcuts').addEventListener('click', () => {
 });
 
 applyI18n();
+// MacのキーボードにAltの刻印は無いので、使い方のキーの表記をOptionにする
+if (isMacPlatform(navigator)) {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-alt-key]')) el.textContent = 'Option';
+}
 $('version').textContent = `v${browser.runtime.getManifest().version}`;
 // 実際に割り当てられているキーを出す (MacとWindowsで表記が違い、未割り当てのこともある)
 void browser.commands.getAll().then((cmds) => {
