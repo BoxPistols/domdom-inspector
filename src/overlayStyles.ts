@@ -13,7 +13,7 @@ export const OVERLAY_CSS = `
       /* 文は言語に合う書体で、値と名前だけを等幅にする。全体を等幅にすると、英語ではラベルや
          ボタンまで等幅になり、日本語は等幅に無い文字が代わりの書体で出て、言語で見た目がずれた */
       .badge .name, .badge .meta, .badge .file,
-      .badge .chip .val, .badge .chip .var, .badge .chip .raw, .badge .chip .tk,
+      .badge .chip .val, .badge .chip .var, .badge .chip .raw, .badge .chip .orig, .badge .chip .tk,
       .panel .row, .panel .file {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
@@ -70,6 +70,10 @@ export const OVERLAY_CSS = `
       .badge .chip .var { color: #c0a5ff; font-weight: 600; }
       /* 変数名優先時の生値: 従属表示 (淡色・小) */
       .badge .chip .raw { opacity: 0.75; font-size: 12px; }
+      .badge .chip .orig { display: none; opacity: 0.75; font-size: 12px; }
+      .badge.pinned .chip .orig { display: inline; }
+      /* 元の値が並ぶと狭い画面で収まらない。語の途中でなく項目の単位で折り返す */
+      .badge.pinned .chip.has-orig { flex-wrap: wrap; }
       /* デザイントークン照合の注釈: 一致=緑でトークン名 / 野良値=黄で最近傍 */
       .badge .chip .tk { font-size: 12px; padding-left: 2px; }
       .badge .chip .tk.ok { color: #7ddb99; }
