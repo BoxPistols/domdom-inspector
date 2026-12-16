@@ -11,12 +11,12 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 
 ## Features / 機能
 
-- **Inspect mode** (`Alt+Shift+I`, exit with `Esc`) — hover any element to see a floating badge with its computed design values: text color, background, spacing (margin/padding), border-radius, typography
+- **Inspect mode** (`Alt+I` on Windows/Linux, `Option+Shift+I` on Mac; exit with `Esc`) — hover any element to see a floating badge with its computed design values: text color, background, spacing (margin/padding), border-radius, typography
 - **Rogue-value detection** — spacing that is not a multiple of 4px is flagged (`tokenLint.ts`), making design-system drift visible at a glance
 - **Design token matching (zero config)** — on MUI pages the theme is auto-detected from `ThemeProvider`; matched values are annotated with the token name, unmatched values flagged as rogue with the nearest token (`muiTheme.ts` / `tokenDict.ts`)
 - **MUI theme auto-detection** — when the page uses MUI, the theme (palette / spacing / border radius / font sizes) is read from its `ThemeProvider` and merged into token matching automatically — nothing to paste or configure
 - **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens
-- Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
+- Rendered-by list (`Alt+Click`, `Option+Click` on Mac) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
 - Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
 - **Parent/child navigation** — click to pin the selection, then use the badge buttons (or `↑` / `↓`) to widen it to the parent or narrow it to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
 - Works anywhere — React apps (dev or production build) and non-React pages alike. On React development builds, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
@@ -74,20 +74,20 @@ pnpm e2e        # popup スモーク (playwright、要 pnpm build)
 権限は最小化してある。既定で自動有効なのは `localhost` / `127.0.0.1` のみ:
 
 1. 検査したいサイトを開き、拡張アイコン →「このページを検査」を押す
-2. 許可の確認は出ず、そのまま検査が始まる。ショートカット(Alt+Shift+I)でも同じ。ボタンやショートカットを押したときにChromeがそのタブにだけ与える一時的な権限(`activeTab`)で動く
+2. 許可の確認は出ず、そのまま検査が始まる。ショートカット(WindowsとLinuxはAlt+I、MacはOption+Shift+I)でも同じ。ボタンやショートカットを押したときにChromeがそのタブにだけ与える一時的な権限(`activeTab`)で動く
 3. 右クリックの「この要素を検査」を、ボタンを押さずにどのサイトでも使いたいときは、popupのスイッチ「すべてのサイトで使う」をオンにする(任意)
 
 ページを読むだけで、ページ内容の保存もリモートコード実行もしない。拡張はネットワーク要求を1つも発行せず、何も保存しない。出荷するJSに`fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`が無いことは`pnpm check:submission`が走査して確かめる。詳細は[`SECURITY.md`](./SECURITY.md)。
 
 ## Shortcuts / ショートカット
 
-- `Alt+Shift+I` — インスペクトモード切替(popupの「使い方」内の「ショートカットを変更…」から `chrome://extensions/shortcuts` で再割当可能)
-- `Alt+Click` — その要素を描画したコンポーネントの一覧を表示
+- `Alt+I`(WindowsとLinux) / `Option+Shift+I`(Mac) — インスペクトモード切替(popupの「使い方」内の「ショートカットを変更…」から `chrome://extensions/shortcuts` で再割当可能)
+- `Alt+Click`(Macは`Option+Click`) — その要素を描画したコンポーネントの一覧を表示
 - クリック — 選択を固定する。バッジに範囲を広げる(外側)・狭める(内側)・ホバーで選び直すボタンが出る。もう一度クリックで解除
 - `↑` / `↓` — 範囲を外側へ広げる / 内側へ狭める(固定していなくても使える)
 - `Esc` — 固定を解除。固定していなければインスペクトモード解除
 
-popup のショートカット表示は `chrome.commands.getAll()` の実バインドを OS 表記で出す(Mac は ⌥⇧I)。
+popup のショートカット表示は `chrome.commands.getAll()` の実バインドを OS 表記で出す(WindowsはAlt+I、Macは⌥⇧I)。
 
 ## i18n
 

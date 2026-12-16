@@ -9,12 +9,12 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 
 ## Features
 
-- **Inspect mode** (`Alt+Shift+I`, exit with `Esc`) — hover any element to see a floating badge with its computed design values: text color, background, spacing (margin/padding), border-radius, typography
+- **Inspect mode** (`Alt+I` on Windows/Linux, `Option+Shift+I` on Mac; exit with `Esc`) — hover any element to see a floating badge with its computed design values: text color, background, spacing (margin/padding), border-radius, typography
 - **Rogue-value detection** — spacing that is not a multiple of 4px is flagged (`tokenLint.ts`), making design-system drift visible at a glance
 - **Design token matching (zero config)** — on MUI pages the theme is auto-detected from `ThemeProvider`; matched values are annotated with the token name, unmatched values flagged as rogue with the nearest token (`muiTheme.ts` / `tokenDict.ts`)
 - **MUI theme auto-detection** — when the page uses MUI, the theme (palette / spacing / border radius / font sizes) is read from its `ThemeProvider` and merged into token matching automatically — nothing to paste or configure
 - **CSS variable names** — when a value is declared with a CSS variable (`var(--text)`), the badge shows the variable name so you can verify the UI is built on your design tokens
-- Rendered-by list (`Alt+Click`) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
+- Rendered-by list (`Alt+Click`, `Option+Click` on Mac) — lists the components that rendered the element. Display only; on React dev builds the badge also shows the source file name and line number
 - Shadow DOM and iframes — inspects elements inside open shadow roots and inside iframes
 - **Parent/child navigation** — click to pin the selection, then use the badge buttons (or `↑` / `↓`) to widen it to the parent or narrow it to the child; works on any site including plain HTML/CSS (DOM ancestry, not just React)
 - Works anywhere — React apps (dev or production build) and non-React pages alike. On React development builds, component names are shown as context (blue = MUI / green = your code / gray = other); design measurement itself never requires React
@@ -72,20 +72,20 @@ Manual loading: after `pnpm build`, open `chrome://extensions` → enable Develo
 Permissions are minimized. Only `localhost` / `127.0.0.1` are enabled automatically by default:
 
 1. Open the site you want to inspect, click the extension icon → "Inspect this page"
-2. Inspecting starts right away with no permission prompt. The shortcut (Alt+Shift+I) does the same. It runs on the temporary access (`activeTab`) Chrome gives to that tab when you press the button or the shortcut
+2. Inspecting starts right away with no permission prompt. The shortcut (Alt+I on Windows and Linux, Option+Shift+I on Mac) does the same. It runs on the temporary access (`activeTab`) Chrome gives to that tab when you press the button or the shortcut
 3. To use the right-click item on any site without pressing the button first, turn on the "Allow on all sites" switch in the popup (optional)
 
 The extension only reads the page — it never stores page content and never executes remote code. It issues no network requests at all and stores nothing. `pnpm check:submission` scans the shipped JS to confirm it contains no `fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon`. See [`SECURITY.md`](./SECURITY.md).
 
 ## Shortcuts
 
-- `Alt+Shift+I` — toggle inspect mode (rebindable at `chrome://extensions/shortcuts` via "Change the shortcut…" under "How to use" in the popup)
-- `Alt+Click` — list the components that rendered the element
+- `Alt+I` (Windows and Linux) / `Option+Shift+I` (Mac) — toggle inspect mode (rebindable at `chrome://extensions/shortcuts` via "Change the shortcut…" under "How to use" in the popup)
+- `Alt+Click` (`Option+Click` on Mac) — list the components that rendered the element
 - Click — pin the selection. The badge then shows buttons to widen it (parent), narrow it (child) or go back to picking by hover. Click it again to unpin
 - `↑` / `↓` — widen to the parent / narrow to the child, with or without pinning
 - `Esc` — unpin; if nothing is pinned, exit inspect mode
 
-The popup shows the actual bindings from `chrome.commands.getAll()` in OS-native notation (⌥⇧I on Mac).
+The popup shows the actual bindings from `chrome.commands.getAll()` in OS-native notation (Alt+I on Windows, ⌥⇧I on Mac).
 
 ## i18n
 
