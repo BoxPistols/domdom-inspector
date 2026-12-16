@@ -45,7 +45,7 @@ design values on screen and matches them against your own design tokens — on
 deployed production sites, not just localhost. Zero config, any website — MUI,
 Tailwind, CSS Modules, or plain CSS.
 
-INSPECT DESIGN VALUES (Alt+Shift+I)
+INSPECT DESIGN VALUES (Alt+I on Windows/Linux, Option+Shift+I on Mac)
 - Turn on inspect mode and hover any element.
 - A floating badge shows the element's computed design values: text color,
   background, spacing (margin/padding), border-radius, and typography.
@@ -54,7 +54,7 @@ INSPECT DESIGN VALUES (Alt+Shift+I)
 - ↑/↓ move the selection to the parent / child element.
 - On localhost, or with "Allow on all sites" on, right-click any element and choose
   "Inspect this element" — no keyboard needed.
-- Alt+Click lists the components that rendered the element. On React development
+- Alt+Click (Option+Click on Mac) lists the components that rendered the element. On React development
   builds the badge also shows the source file name and line number (display only).
 - Elements inside open shadow roots and inside iframes are inspected too.
 
@@ -141,7 +141,7 @@ DomDom Inspector は、web ページの UI 実装を検査するツールです�
 サイトでも動作。ゼロ設定でどんなサイトでも動作し、MUI / Tailwind / CSS Modules /
 素の CSS を問いません。
 
-デザイン値のインスペクト (Alt+Shift+I)
+デザイン値のインスペクト (WindowsとLinuxはAlt+I、MacはOption+Shift+I)
 - インスペクトモードを ON にして要素にホバー。
 - 文字色・背景色・余白 (margin/padding)・角丸・タイポグラフィなどの
   computed デザイン値をバッジ表示。
@@ -149,7 +149,7 @@ DomDom Inspector は、web ページの UI 実装を検査するツールです�
   デザインシステムからの逸脱がひと目でわかります。
 - ↑/↓ で親・子要素へ選択を移動。
 - 要素を右クリック →「この要素を検査」でも開始できます (キーボード不要)。
-- Alt+クリックで、その要素を描画したコンポーネントの一覧を表示します。Reactの開発ビルドでは
+- Alt+クリック(MacはOption+クリック)で、その要素を描画したコンポーネントの一覧を表示します。Reactの開発ビルドでは
   バッジにファイル名と行番号も出ます (表示のみ)。
 - shadow DOMの内側とiframeの中の要素も検査できます。
 

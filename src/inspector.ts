@@ -1,6 +1,7 @@
 import { detectReactOnPage, getParentComponentElement, inspectElement } from './fiber';
 import type { HookState } from './hook';
 import { Overlay } from './overlay';
+import { isMacPlatform, localizeAltKey } from './platformKeys';
 import {
   DEFAULT_SETTINGS,
   DEFAULT_STRINGS,
@@ -223,11 +224,14 @@ export class Inspector {
         ? { hasReact: true, devMode: this.hookState.devMode }
         : detectReactOnPage();
       this.overlay.toast(
-        hasReact
-          ? devMode
-            ? this.strings.inspectOn
-            : this.strings.inspectOnSafe
-          : this.strings.inspectOnNoReact,
+        localizeAltKey(
+          hasReact
+            ? devMode
+              ? this.strings.inspectOn
+              : this.strings.inspectOnSafe
+            : this.strings.inspectOnNoReact,
+          isMacPlatform(navigator),
+        ),
         4000,
       );
       this.overlay.showModePill(this.strings.inspectPill, this.strings.inspectPillClose, () =>
