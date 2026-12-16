@@ -80,7 +80,9 @@ export function pickDesignStyle(
     if (skip && skip(value)) continue;
     // 色系は hex に整形してデザイナーに読みやすく
     const formatted = label === 'color' || label === 'bg' ? toHex(value) : value;
-    const dp: DesignProp = { label, value: shorten(formatted) };
+    // 余白は省略しない。% の辺は `7% (70.2px)` と長くなり、途中で切ると後ろの辺の px が検査から漏れる
+    const isBox = label === 'margin' || label === 'padding';
+    const dp: DesignProp = { label, value: isBox ? formatted : shorten(formatted) };
     // rgb() 以外の形から直したときは、元の値を固定中のバッジに出せるよう残す
     if (formatted !== value && !/^rgba?\(/i.test(value)) dp.rawValue = value;
     const v = getVar?.(label);
@@ -96,6 +98,47 @@ export function pickDesignStyle(
     out.push(dp);
   }
   return out;
+}
+
+const BOX_SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+/** 4 辺 (上・右・下・左) の値を CSS の省略記法にまとめる */
+function boxShorthand([top, right, bottom, left]: string[]): string {
+  if (right !== left) return `${top} ${right} ${bottom} ${left}`;
+  if (top !== bottom) return `${top} ${right} ${bottom}`;
+  return top !== right ? `${top} ${right}` : top;
+}
+
+/** 1 辺の値。auto は auto、% は `7% (70.2px)`、それ以外は計算後の値 */
+function boxSideValue(specified: string | undefined, computed: string): string {
+  if (specified === 'auto') return 'auto';
+  const percent = /^(-?\d+(?:\.\d+)?)%$/.exec(specified ?? '');
+  if (!percent || Number(percent[1]) === 0) return computed;
+  const px = parseFloat(computed);
+  if (!Number.isFinite(px)) return computed;
+  return `${+Number(percent[1]).toFixed(2)}% (${+px.toFixed(1)}px)`;
+}
+
+/**
+ * margin / padding の値。auto と % で書かれた辺は、書かれた形が分かるように返す。
+ * getComputedStyle はどちらも px に直して返す (`margin: 0 auto` が `0px 451px`、`7%` が `70.2031px`)。
+ * これは画面や親の幅で決まり、作り手が選んだ px ではないので、倍数やトークンと比べてはいけない。
+ * % は計算後の px にも意味があるので括弧で添える (tokenLint.extractPxValues は括弧の中を読まない)。
+ *
+ * computedStyleMap はレイアウト前の値を返すので、別オリジンの CSS で書かれた値も分かる。
+ * 使えない環境では、今までどおり px を返す
+ */
+export function boxValue(element: Element, cs: CSSStyleDeclaration, prop: 'margin' | 'padding'): string {
+  const computed = cs.getPropertyValue(prop).trim();
+  if (!computed || isZero(computed)) return computed;
+  try {
+    const map = element.computedStyleMap();
+    const before = BOX_SIDES.map((side) => cs.getPropertyValue(`${prop}-${side}`).trim());
+    const after = BOX_SIDES.map((side, i) => boxSideValue(map.get(`${prop}-${side}`)?.toString(), before[i]));
+    return after.some((v, i) => v !== before[i]) ? boxShorthand(after) : computed;
+  } catch {
+    return computed;
+  }
 }
 
 /**
@@ -125,7 +168,7 @@ export function extractDesignStyle(
     }
   }
   return pickDesignStyle(
-    (prop) => cs.getPropertyValue(prop),
+    (prop) => (prop === 'margin' || prop === 'padding' ? boxValue(element, cs, prop) : cs.getPropertyValue(prop)),
     withVars && info ? (label) => info.get(label)?.varMatch ?? null : undefined,
     // 来歴はページ全体スキャンでのみ使う。バッジ表示では不要なので既定では付けない
     withOrigin ? (label) => info?.get(label)?.origin ?? 'unknown' : undefined,
