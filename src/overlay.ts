@@ -304,6 +304,12 @@ export class Overlay {
         } else {
           chip.append(el('span', 'val', p.value));
         }
+        // #hex に直す前の値 (oklch() など)。CSS で固定中だけ見せる。バッジはマウスを
+        // 受け取らないので、title 属性ではツールチップが出ない
+        if (p.rawValue) {
+          chip.append(el('span', 'orig', p.rawValue));
+          chip.classList.add('has-orig');
+        }
         // Figma トークン照合: 一致ならトークン名、外れなら野良値警告 + 最近傍
         const token = annotations.get(p.label) ?? null;
         if (token?.kind === 'hit') {

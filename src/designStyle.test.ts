@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxValue, isColorValue, pickDesignStyle } from './designStyle';
+import { boxValue, isColorValue, pickDesignStyle, toHex } from './designStyle';
 import { lintSpacing } from './tokenLint';
 
 const getter = (map: Record<string, string>) => (prop: string) => map[prop] ?? '';
@@ -162,5 +162,36 @@ describe('boxValue: auto と書かれた辺を px に直さない', () => {
     const [prop] = pickDesignStyle((p) => (p === 'padding' ? value : ''));
     expect(prop.value).toBe(value);
     expect(lintSpacing([prop])[0].offGrid).toEqual([13]);
+  });
+});
+
+describe('toHex: Chrome が computed で返す色の形を、読める形にする', () => {
+  // 入力は Chrome 149 が tailwindcss.com / ui.shadcn.com / github.com で返した値 (colorSpace.test.ts と同じ採取)
+  it.each([
+    ['lab(1.90334 0.278696 -5.48866)', '#030712'],
+    ['lab(35.6337 -1.58697 -10.8425)', '#4a5565'],
+    ['oklch(0.623 0.214 259.815)', '#2b7fff'],
+    ['color(srgb 0.838902 0.90902 0.858824)', '#d6e8db'],
+    ['rgb(25, 118, 210)', '#1976d2'],
+  ])('不透明: %s → %s', (input, want) => {
+    expect(toHex(input)).toBe(want);
+  });
+
+  it('半透明の lab / oklab は rgba() にする。元から rgba() の値はそのまま', () => {
+    expect(toHex('oklab(0.129999 -0.00404751 -0.027702 / 0.075)')).toBe('rgba(3, 7, 18, 0.075)');
+    expect(toHex('rgba(0, 0, 0, 0.87)')).toBe('rgba(0, 0, 0, 0.87)');
+  });
+
+  it('読めない形はそのまま', () => {
+    expect(toHex('color(display-p3 1 0 0)')).toBe('color(display-p3 1 0 0)');
+    expect(toHex('currentcolor')).toBe('currentcolor');
+  });
+
+  it('pickDesignStyle は直した値を出し、元の値を rawValue に残す。rgb() から直したときは残さない', () => {
+    const props = pickDesignStyle(
+      getter({ color: 'lab(1.90334 0.278696 -5.48866)', 'background-color': 'rgb(255, 255, 255)' }),
+    );
+    expect(props.find((p) => p.label === 'color')).toMatchObject({ value: '#030712', rawValue: 'lab(1.90334 0.278696 -5.48866)' });
+    expect(props.find((p) => p.label === 'bg')?.rawValue).toBeUndefined();
   });
 });

@@ -44,11 +44,21 @@ export function isColorValue(v: string): boolean {
   return parseColor(t) !== null || /^rgba?\([^)]*\)$/i.test(t);
 }
 
-/** rgb()/rgba(不透明) を #rrggbb に整形 (デザイナーに読みやすく)。半透明・非対応はそのまま */
+/**
+ * 色の値を、デザイナーが読める形にする。不透明なら #rrggbb、半透明なら rgba(r, g, b, a)。
+ * rgb() に加えて、lab() / lch() / oklab() / oklch() / color(srgb) も直す。Chrome はこれらの形で
+ * 書いた色を computed でもそのまま返すので、Tailwind v4 のページでは
+ * `lab(1.90334 0.278696 -5.48866)` のような値がバッジに出ていた。
+ * sRGB の外の色は各チャンネルを切り詰めた値になる (元の値は DesignProp.rawValue に残す)。
+ * 半透明の rgba() と、読めない値はそのまま返す
+ */
 export function toHex(v: string): string {
-  if (!/^rgba?\([^)]*\)$/i.test(v.trim())) return v;
-  const c = parseColor(v);
-  if (!c || c.a < 1) return v; // 半透明は情報を落とさずそのまま
+  const t = v.trim();
+  const modern = /^(lab|lch|oklab|oklch|color)\([^()]*\)$/i.test(t);
+  if (!modern && !/^rgba?\([^)]*\)$/i.test(t)) return v;
+  const c = parseColor(t);
+  if (!c) return v;
+  if (c.a < 1) return modern ? `rgba(${c.r}, ${c.g}, ${c.b}, ${+c.a.toFixed(3)})` : v; // rgba() は情報を落とさずそのまま
   const hex = [c.r, c.g, c.b].map((n) => n.toString(16).padStart(2, '0')).join('');
   return `#${hex}`;
 }
@@ -73,6 +83,8 @@ export function pickDesignStyle(
     // 余白は省略しない。% の辺は `7% (70.2px)` と長くなり、途中で切ると後ろの辺の px が検査から漏れる
     const isBox = label === 'margin' || label === 'padding';
     const dp: DesignProp = { label, value: isBox ? formatted : shorten(formatted) };
+    // rgb() 以外の形から直したときは、元の値を固定中のバッジに出せるよう残す
+    if (formatted !== value && !/^rgba?\(/i.test(value)) dp.rawValue = value;
     const v = getVar?.(label);
     if (v) {
       dp.varName = v.name;
