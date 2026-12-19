@@ -24,7 +24,7 @@ React DevTools shows the component tree, but clicking through it to find the com
 
 One-off color fixes (`#1a73e8` instead of `primary.main`), hardcoded spacing (`padding: 14px` instead of `spacing(1.5)`) — these accumulate PR by PR. Design review catches some; most slip through. By the time a design audit happens, hundreds of "rogue values" exist with no easy way to find them.
 
-**Result:** Design system adoption is impossible to measure.
+**Result:** Design system drift is invisible until someone goes looking.
 
 ---
 
@@ -32,12 +32,13 @@ One-off color fixes (`#1a73e8` instead of `primary.main`), hardcoded spacing (`p
 
 | Problem | Solution |
 |---|---|
-| Designers can't read DevTools | Design badge on hover: color chips, spacing readout, border-radius — in plain language |
-| Token drift is invisible | The page's own MUI theme is detected automatically → matched values show the token name, off-token values are flagged as rogue |
-| Adoption can't be measured | The token coverage side panel aggregates match rates over the whole page, and highlights the elements behind each number |
-| Only works on localhost | Works on any site after one-click opt-in; full design inspection on production |
+| Designers can't read DevTools | Design badge on hover: color chips, spacing readout, border-radius — in plain language. Click to pin, arrows to widen or narrow |
+| Token drift is invisible | The page's own MUI theme and `:root` CSS variables become the dictionary automatically → matched values show the token name, off-token values are flagged (with the nearest token when one is close) |
+| Only works on localhost | Works on any site — press "Inspect this page" on the tab (or use the shortcut); nothing to configure |
 
-**Shipped since the first draft of this page:** component names from React Fiber, "open in editor" source jump (React dev builds), automatic MUI theme extraction, and the coverage side panel. **Planned, not wired yet:** pasting your own token JSON ([#13](https://github.com/BoxPistols/domdom-inspector/issues/13)) and AI-assisted audit reports ([#11](https://github.com/BoxPistols/domdom-inspector/issues/11)).
+## A deliberately narrow v1
+
+The project tried several bigger features and **removed** them to keep the core sharp: an "open in editor" source jump, a page-wide token-coverage side panel, the component tree, render profiling, and a BYOK AI audit. The code lives in git history, and reconsideration notes live in the issues ([#4](https://github.com/BoxPistols/domdom-inspector/issues/4) / [#5](https://github.com/BoxPistols/domdom-inspector/issues/5) / [#11](https://github.com/BoxPistols/domdom-inspector/issues/11)). What stayed is the piece that works the same on every page: **measure the design values on screen and match them against the design system the page is built on** — with no network requests and nothing stored.
 
 ---
 
