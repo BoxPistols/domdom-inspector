@@ -28,9 +28,9 @@ const RELEASE_DOCS = [
  */
 const WIKI_DIR = 'docs/wiki-draft';
 const WIKI_DOCS = existsSync(WIKI_DIR)
-  ? readdirSync(WIKI_DIR)
-      .filter((f) => f.endsWith('.md'))
-      .map((f) => `${WIKI_DIR}/${f}`)
+  ? readdirSync(WIKI_DIR, { withFileTypes: true })
+      .filter((e) => e.isFile() && e.name.endsWith('.md'))
+      .map((e) => `${WIKI_DIR}/${e.name}`)
   : [];
 
 /** 削除した機能を、今ある機能として読める形で指す言い回し */
