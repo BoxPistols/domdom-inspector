@@ -41,9 +41,9 @@ Not in a position to tip? That's completely fine. Here's what else helps:
 
 ## What tips go toward
 
-- Maintaining compatibility with React and MUI major version updates
-- Pasting your own Figma / W3C token JSON as a second dictionary source ([#13](https://github.com/BoxPistols/domdom-inspector/issues/13))
-- Exportable design audit reports
+- Maintaining compatibility with React, MUI, and Chrome updates
+- Widening the zero-config token dictionary (more design systems, more CSS variable conventions)
+- Revisiting features that were removed to keep v1 sharp — a page-wide coverage view, "open in editor" — once they can meet the same quality bar
 - AI-assisted design audit ([#11](https://github.com/BoxPistols/domdom-inspector/issues/11))
 
 Thank you. 🙏

@@ -8,14 +8,14 @@ DomDom Inspector occupies a niche that no existing tool fills: **design token ve
 
 ## Comparison
 
-| Tool | Target user | Works on production | Token match | Rogue detection | Page-wide coverage |
+| Tool | Target user | Works on production | Token match | Rogue detection | Network requests |
 |---|---|---|---|---|---|
-| **DomDom Inspector** | Engineers + Designers | ✅ | ✅ (MUI themes, auto) | ✅ | ✅ (side panel) |
-| React DevTools (Meta) | Engineers | ✅ | ❌ | ❌ | ❌ |
-| Reactime | Engineers | ❌ (dev only) | ❌ | ❌ | ❌ |
-| VisBug | Designers | ✅ | ❌ | ❌ | ❌ |
-| CSS Scan (paid) | Designers | ✅ | ❌ | ❌ | ❌ |
-| Figma DevMode | Designers | ❌ (design only) | ✅ (one-way) | ❌ | ❌ |
+| **DomDom Inspector** | Engineers + Designers | ✅ | ✅ (MUI themes + `:root` CSS vars, auto) | ✅ | **None** |
+| React DevTools (Meta) | Engineers | ✅ | ❌ | ❌ | — |
+| Reactime | Engineers | ❌ (dev only) | ❌ | ❌ | — |
+| VisBug | Designers | ✅ | ❌ | ❌ | — |
+| CSS Scan (paid) | Designers | ✅ | ❌ | ❌ | — |
+| Figma DevMode | Designers | ❌ (design only) | ✅ (one-way) | ❌ | — |
 
 ---
 
@@ -33,19 +33,19 @@ DomDom Inspector occupies a niche that no existing tool fills: **design token ve
 These tools read computed styles from the DOM — which DomDom Inspector also does. The difference:
 
 1. **No token layer.** They can show you `color: #1565C0` but can't tell you whether that's `primary.dark` or a hardcoded rogue value. They have no concept of the design system the page is built on.
-2. **No rogue-value detection.** They don't flag spacing that falls outside your grid, and they can't aggregate token adoption over a page.
+2. **No rogue-value detection.** They don't flag spacing that falls outside your grid.
 
 ---
 
 ## The uncontested space
 
 The combination of:
-- Computed style extraction (design values)
-- Design token matching with **zero configuration** (the MUI theme is read from the page itself)
+- Computed style extraction (design values, including `lab()` / `oklch()` colors)
+- Design token matching with **zero configuration** (the MUI theme and `:root` CSS variables are read from the page itself)
 - Rogue-value detection (grid lint)
-- Page-wide coverage measurement with on-page proof ("Show on page")
 - Production compatibility (no dev server required)
 - Designer-friendly UX (no DevTools knowledge required)
+- **Zero network requests and zero storage** (auditable from source)
 
 ...is not offered by any other free tool in the ecosystem as of 2026. The closest analogy is Figma's DevMode, but it works in the opposite direction (design → inspect, not live app → inspect), and it requires a Figma paid plan.
 
