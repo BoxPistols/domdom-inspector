@@ -94,7 +94,7 @@ pnpm check:submission                  # 提出前チェックを実測(全 pass
 | Data usage | **全カテゴリ「収集しない」**。拡張は**ネットワーク要求を 1 つも発行せず、何も保存しない**(`PUBLISHING.md` §4-2) |
 | プライバシーポリシー URL | <https://boxpistols.github.io/domdom-inspector/PRIVACY>(`STORE_LISTING.md` に記入済み) |
 | Notes for reviewers | `PUBLISHING.md` の審査担当者向けメモをそのまま |
-| 公開範囲 | **`PUBLISHING.md` の勧めに従う**: Unlisted から始め、「審査に通っても自動では公開しない」を選ぶ。公開(Public 化)は動作を確かめてから手動で |
+| 公開範囲 / 配布地域 | **`PUBLISHING.md` §4-3 の勧めに従う**: Unlisted で提出し「審査に通っても自動では公開しない」を選ぶ → 承認後に **Unlisted をまず手動で公開**し、ストア経由のインストールで動作確認 → Public へ変更する(公開範囲の変更は**もう一度審査に出す**ことになる)。配布地域は**全地域** |
 
 特に重要な 2 点:
 

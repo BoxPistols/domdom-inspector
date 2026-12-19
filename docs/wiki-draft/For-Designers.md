@@ -30,13 +30,13 @@ Border-radius:  8px
 Font size:      16px
 ```
 
-Values that match a design token are annotated with the token name; off-grid spacing is flagged. This tells you exactly where the implementation diverged from the design system.
+Values that match a design token are annotated with the token name; off-grid spacing is flagged. This tells you exactly where the rendered values diverge from the design system. (The badge compares **values**, not code: a hardcoded `8px` that happens to equal `spacing/1` still reads as a match.)
 
 ### Step 3 — Pin and walk the layout
 
 - **Click** an element to pin the selection — it stays put while you read or screenshot it
 - `↑` / `↓` (or the arrow buttons on the badge) **widen / narrow** the selection to the parent / child — handy for reaching wrappers that are hard to hover precisely
-- **Esc** exits
+- **Esc** steps back: it closes an open panel or unpins first; press again to exit
 
 ### Step 4 — Token matching is zero config
 
@@ -50,7 +50,7 @@ The dictionary is read **from the page itself**: if the page is built with MUI, 
 Walk through the staging build before launch. Pin each suspicious element and flag rogue values as GitHub comments or Figma annotations. No DevTools knowledge required.
 
 **Design system drift check**
-Hover through the key screens and watch the badges: token names mean the implementation follows the system; rogue flags show exactly which values were hardcoded.
+Hover through the key screens and watch the badges: token names mean the rendered values follow the system; rogue flags show which values sit outside it.
 
 **Handoff verification**
 After a component is built, verify that the implementation matches the spec — not just visually but at the token level.

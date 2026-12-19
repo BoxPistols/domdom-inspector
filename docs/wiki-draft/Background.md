@@ -33,7 +33,7 @@ One-off color fixes (`#1a73e8` instead of `primary.main`), hardcoded spacing (`p
 | Problem | Solution |
 |---|---|
 | Designers can't read DevTools | Design badge on hover: color chips, spacing readout, border-radius — in plain language. Click to pin, arrows to widen or narrow |
-| Token drift is invisible | The page's own MUI theme and `:root` CSS variables become the dictionary automatically → matched values show the token name, off-token values are flagged as rogue |
+| Token drift is invisible | The page's own MUI theme and `:root` CSS variables become the dictionary automatically → matched values show the token name, off-token values are flagged (with the nearest token when one is close) |
 | Only works on localhost | Works on any site — press "Inspect this page" on the tab (or use the shortcut); nothing to configure |
 
 ## A deliberately narrow v1

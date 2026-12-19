@@ -38,7 +38,7 @@ Internal operations notes, kept in Japanese. No personal or credential informati
 1. Install from [Chrome Web Store](https://github.com/BoxPistols/domdom-inspector) *(link after publish)*
 2. Open any website
 3. Click the extension icon → **"Inspect this page"** (or press **Alt+I** on Windows/Linux, **Option+Shift+I** on Mac)
-4. Hover over any element — a badge shows its design values. **Click to pin** the selection, **Esc** to exit
+4. Hover over any element — a badge shows its design values. **Click to pin** the selection; **Esc** steps back (closes the component list → unpins → exits)
 
 *localhost works without step 3's button. Turning on **"Allow on all sites"** in the popup additionally enables the right-click **"Inspect this element"** everywhere.*
 
@@ -48,11 +48,11 @@ Internal operations notes, kept in Japanese. No personal or credential informati
 
 - **Design badge** — computed text color, background, spacing (margin/padding), border-radius, and typography on hover
 - **Pin & range** — click to pin an element; `↑` / `↓` (or the badge's arrow buttons) widen / narrow the selection to parent / child
-- **Token matching, zero config** — the dictionary is read from the page itself: MUI themes (via ThemeProvider) and CSS variables declared on `:root`. Matched values are annotated with the token or variable name (e.g. `primary.main`); unmatched values are flagged as rogue with the nearest token
-- **Modern color formats** — `lab()` / `oklch()` / `hsl()` colors are read and shown as hex (the original value is shown alongside while pinned)
-- **Rogue value detection** — spacing that is not a multiple of 4 px is flagged; `auto` and `%` margins are shown as written and never flagged
+- **Token matching, zero config** — the dictionary is read from the page itself: MUI themes (via ThemeProvider) and CSS variables declared on `:root`. Matched values are annotated with the token or variable name (e.g. `primary.main`); unmatched values are flagged, with the nearest token suggested when one is close
+- **Modern color formats** — `lab()` / `oklch()` / `hsl()` colors are read and shown as hex when opaque (semi-transparent colors as `rgba()`; the original value is shown alongside while pinned)
+- **Rogue value detection** — spacing that is not a multiple of 4 px is flagged; values that match a token are exempt (the token is authoritative, e.g. a 6 px radius token), and `auto` / `%` margins are shown as written and never flagged
 - **What rendered this** — Alt+Click (Option+Click on Mac) lists the components that rendered the element; on React development builds the badge also shows the source file and line (display only)
-- **Works everywhere on the page** — open shadow roots and iframes are inspected too, and the overlay renders even on sites with a strict CSP
+- **Works everywhere on the page** — open shadow roots and same-origin iframes are inspected too (cross-origin iframes need host permission via "Allow on all sites"), and the overlay renders even on sites with a strict CSP
 - **Works on production** — React (dev or production builds) and non-React pages alike
 - **Bilingual** — English / Japanese, follows the browser locale, with a temporary language switch in the popup
 - **Nothing leaves the page** — the extension makes **no network requests at all** and stores nothing (it doesn't even request the `storage` permission)
