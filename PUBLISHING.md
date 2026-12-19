@@ -283,8 +283,9 @@ Note: localhost / 127.0.0.1 works without step 2 (static content script).
    `PRIVACY.md` / `STORE_LISTING.md` / `SECURITY.md` を先に更新し、独立したリリースとして
    審査に出す(送信経路の新設・送信内容の拡大は申告のやり直しが必要)
 5. 利用者から見える機能・操作・ショートカットを増減したバージョンは、`docs/wiki-draft/` の
-   各ページも同じリリースで直し、`./docs/wiki-draft/PUSH_WIKI.sh` で公開する。wiki は
-   `docsConsistency` の走査対象外で、ビルドもテストも乖離を検知しない(削除済みの機能を
+   各ページも同じリリースで直し、`./docs/wiki-draft/PUSH_WIKI.sh` で公開する。
+   `src/docsConsistency.test.ts` は wiki の下書きも走査するが、検出できるのは削除済み機能の
+   名前だけで、新しい機能の書き漏れや操作の説明の古さは見つけられない(削除済みの機能を
    wiki が説明し続けた状態に、2026-10と2026-12の2回気づくのが遅れた)
 
 > 段階的ロールアウト(パーセンテージ公開)を使うと、更新の影響範囲を絞れる。
