@@ -1,0 +1,222 @@
+# claude-pr-review（private-skills）が置いたファイル。調整はファイルを直さず、リポジトリの変数で行う:
+#   claude-review set MODEL=claude-sonnet-5-5 EFFORT=low
+#   claude-review preset light|standard|deep
+# 変数の意味と既定値はスキルのSKILL.mdの表を参照
+#
+# ENGINE=api（既定）は.github/scripts/claude-pr-review.mjsからMessages APIを直接呼ぶ。
+# plugin・customはclaude-code-actionで動く。Actionを通すとClaude Codeの利用として数えられ、
+# APIのプロモーションクレジット（対象がAPI・Agent SDKのもの）は使えない（Credit balance is too lowで止まる）。
+# apiではMAX_TURNSは使わず、認証はAPIキー（Secret: ANTHROPIC_API_KEY）だけ
+name: Claude PR Review
+
+on:
+  pull_request:
+    # synchronize（push）とlabeledは、変数のTRIGGERとラベルで絞る。絞られた回はジョブごと飛び、分数を使わない
+    types: [opened, ready_for_review, reopened, synchronize, labeled]
+  # PRのコメントに@claude-reviewと書くと、そのPRをレビューする。コメントで動く回は、既定のブランチにあるこのファイルで動く
+  issue_comment:
+    types: [created]
+
+# レビューする回だけを同じ組にまとめ、古い回を止める。レビューしない回（ほかのラベルの付与、TRIGGER=openでのpush）は
+# 実行ごとの組に入れる。同じ組にすると、飛ばされるだけの回が動いているレビューを取り消してしまう
+concurrency:
+  group: >-
+    claude-pr-review-${{ github.event.pull_request.number || github.event.issue.number }}-${{
+      ((github.event_name == 'pull_request' && (
+          github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'ready_for_review'
+          || (github.event.action == 'synchronize' && vars.CLAUDE_REVIEW_TRIGGER == 'push')
+          || (github.event.action == 'labeled' && github.event.label.name == 'claude-review')))
+        || (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '@claude-review')))
+      && 'review' || github.run_id
+    }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Draft・Bot・フォーク（SecretとOIDCが渡らない）・no-claude-reviewラベルは飛ばす。
+    # 開いたときはTRIGGERがlabel以外、pushはTRIGGER=pushのときだけ、claude-reviewラベルを付けたときは常に動く。
+    # @claude-reviewのコメントは、リポジトリに書き込める人のものだけを受け、Draftやno-claude-reviewラベルのPRでも動く
+    # （フォークからのPRは、設定のステップで飛ばす）
+    if: >-
+      (github.event_name == 'pull_request'
+        && github.event.pull_request.draft == false
+        && github.event.pull_request.user.type != 'Bot'
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && !contains(github.event.pull_request.labels.*.name, 'no-claude-review')
+        && (
+          ((github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'ready_for_review') && vars.CLAUDE_REVIEW_TRIGGER != 'label')
+          || (github.event.action == 'synchronize' && vars.CLAUDE_REVIEW_TRIGGER == 'push')
+          || (github.event.action == 'labeled' && github.event.label.name == 'claude-review')
+        ))
+      || (github.event_name == 'issue_comment'
+        && github.event.issue.pull_request
+        && contains(github.event.comment.body, '@claude-review')
+        && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    env:
+      # WIF（vars）を優先し、無ければAPIキー（secrets）。どちらも無いリポジトリでは何もしない
+      HAS_AUTH: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID != '' || secrets.ANTHROPIC_API_KEY != '' }}
+
+    steps:
+      # コメントやラベルで頼まれたのに認証が無いときは、黙って終わらずにPRへ理由を返す
+      - name: Tell missing key
+        if: env.HAS_AUTH != 'true' && (github.event_name == 'issue_comment' || github.event.action == 'labeled')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          gh api "repos/${REPO}/issues/${PR}/comments" \
+            -f body="APIキー（リポジトリのSecret: ANTHROPIC_API_KEY）が未登録のため、Claudeのレビューは動きません。" >/dev/null || true
+
+      - name: Build review settings
+        id: cfg
+        if: env.HAS_AUTH == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          ACTION: ${{ github.event.action }}
+          ADDITIONS: ${{ github.event.pull_request.additions }}
+          DELETIONS: ${{ github.event.pull_request.deletions }}
+          ENGINE: ${{ vars.CLAUDE_REVIEW_ENGINE || 'api' }}
+          MODEL: ${{ vars.CLAUDE_REVIEW_MODEL || 'claude-opus-5-5' }}
+          EFFORT: ${{ vars.CLAUDE_REVIEW_EFFORT || 'medium' }}
+          MAX_TURNS: ${{ vars.CLAUDE_REVIEW_MAX_TURNS || '30' }}
+          MAX_LINES: ${{ vars.CLAUDE_REVIEW_MAX_LINES || '3000' }}
+          SEVERITY: ${{ vars.CLAUDE_REVIEW_SEVERITY || 'high' }}
+          MAX_COMMENTS: ${{ vars.CLAUDE_REVIEW_MAX_COMMENTS || '10' }}
+          FOCUS: ${{ vars.CLAUDE_REVIEW_FOCUS }}
+          LANG_NAME: ${{ vars.CLAUDE_REVIEW_LANGUAGE || '日本語' }}
+          EXTRA: ${{ vars.CLAUDE_REVIEW_EXTRA }}
+        run: |
+          set -euo pipefail
+          # 飛ばした理由を、実行の通知とPRのコメントの両方に出す。pushのたびに動く回では、コメントが増えるので通知だけにする。
+          # 文面に@claudeを含めない（含めると、このコメントがもう一度ワークフローを起動する）
+          tell_skip() {
+            echo "::notice::$1"
+            if [ "${ACTION:-}" != "synchronize" ]; then
+              gh api "repos/${REPO}/issues/${PR}/comments" -f body="$1" >/dev/null || true
+            fi
+          }
+          # コメントで呼ばれた回は、イベントにPRの中身が無いので取りに行く。
+          # フォークからのPRは飛ばす（コメントで動く回にはSecretが渡るので、外から来た差分を扱わない）
+          if [ -z "$ADDITIONS" ]; then
+            INFO="$(gh api "repos/${REPO}/pulls/${PR}" --jq '[.additions, .deletions, .head.repo.full_name] | @tsv')"
+            ADDITIONS="$(printf '%s' "$INFO" | cut -f1)"
+            DELETIONS="$(printf '%s' "$INFO" | cut -f2)"
+            if [ "$(printf '%s' "$INFO" | cut -f3)" != "$REPO" ]; then
+              tell_skip "フォークからのPRのため、Claudeのレビューを飛ばしました。"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          CHANGED=$((ADDITIONS + DELETIONS))
+          # 大きすぎる差分は費用が読めないので飛ばす。claude-reviewラベルでも同じ上限がかかる
+          if [ "$CHANGED" -gt "$MAX_LINES" ]; then
+            tell_skip "変更が${CHANGED}行で、上限の${MAX_LINES}行を超えているため、Claudeのレビューを飛ばしました。上限は、リポジトリの変数CLAUDE_REVIEW_MAX_LINESで変えられます。"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$EFFORT" in low|medium|high|xhigh|max) ;; *) echo "::error::CLAUDE_REVIEW_EFFORTが不正: $EFFORT"; exit 1;; esac
+
+          if [ "$ENGINE" = "api" ]; then
+            # プロンプトはスクリプトが組み立てる。ここでは値の検査だけを行う
+            case "$SEVERITY" in high|medium|low) ;; *) echo "::error::CLAUDE_REVIEW_SEVERITYが不正: $SEVERITY"; exit 1;; esac
+            PROMPT=""
+            TOOLS=""
+          elif [ "$ENGINE" = "plugin" ]; then
+            # 公式プラグインの手順（確度の高い指摘だけ、検証してから投稿）をそのまま使う
+            PROMPT="/code-review:code-review --comment ${REPO}/pull/${PR}
+
+          コメントは${LANG_NAME}で書く。絵文字と署名は付けない。
+          ${EXTRA}"
+            TOOLS="mcp__github_inline_comment__create_inline_comment"
+          elif [ "$ENGINE" = "custom" ]; then
+            case "$SEVERITY" in
+              high)   LEVEL="high（動かない・壊れる・セキュリティの穴・データを失う）だけ";;
+              medium) LEVEL="medium以上（highに加え、特定の入力で誤る、テストの抜け、CLAUDE.mdの規則違反）";;
+              low)    LEVEL="low以上（mediumに加え、読みやすさ・命名・小さな改善）";;
+              *) echo "::error::CLAUDE_REVIEW_SEVERITYが不正: $SEVERITY"; exit 1;;
+            esac
+            FOCUS_LINE=""
+            if [ -n "$FOCUS" ]; then FOCUS_LINE="- 特に次の観点を見る: ${FOCUS}"; fi
+            PROMPT="リポジトリ ${REPO} のPR #${PR} をレビューする。
+
+          - 「gh pr view」と「gh pr diff」で題・本文・差分を読む。CLAUDE.mdがあれば読み、その規則に従う
+          - 指摘する重要度は ${LEVEL}
+          - 確信の持てないもの、差分の外にある既存の問題、linterが拾うものは指摘しない
+          - 指摘は最大${MAX_COMMENTS}件。重要度の高い順に選ぶ
+          ${FOCUS_LINE}
+          - 指摘は「mcp__github_inline_comment__create_inline_comment」で該当の行に1件ずつ投稿する。冒頭に重要度（high/medium/low）を書き、課題と直し方だけを短く書く。直し方が数行で完結するときだけsuggestionブロックを付ける
+          - 指摘が無ければ「gh pr comment」で「指摘はありません」と1行だけ投稿する
+          - ${LANG_NAME}で書く。絵文字と署名は付けない
+          ${EXTRA}"
+            TOOLS="Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment"
+          else
+            echo "::error::CLAUDE_REVIEW_ENGINEが不正: ${ENGINE}（api・plugin・customのいずれか）"; exit 1
+          fi
+
+          {
+            echo "skip=false"
+            echo "engine=$ENGINE"
+            echo "args=--model $MODEL --effort $EFFORT --max-turns $MAX_TURNS --allowedTools \"$TOOLS\""
+            echo "prompt<<__CLAUDE_REVIEW_EOF__"
+            echo "$PROMPT"
+            echo "__CLAUDE_REVIEW_EOF__"
+          } >> "$GITHUB_OUTPUT"
+          echo "engine=$ENGINE model=$MODEL effort=$EFFORT severity=$SEVERITY max_comments=$MAX_COMMENTS changed=$CHANGED"
+
+      - name: Checkout repository
+        if: env.HAS_AUTH == 'true' && steps.cfg.outputs.skip == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude review (Messages API)
+        if: env.HAS_AUTH == 'true' && steps.cfg.outputs.skip == 'false' && steps.cfg.outputs.engine == 'api'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          CLAUDE_MD_PATH: ${{ github.workspace }}/CLAUDE.md
+          MODEL: ${{ vars.CLAUDE_REVIEW_MODEL || 'claude-opus-5-5' }}
+          EFFORT: ${{ vars.CLAUDE_REVIEW_EFFORT || 'medium' }}
+          SEVERITY: ${{ vars.CLAUDE_REVIEW_SEVERITY || 'high' }}
+          MAX_COMMENTS: ${{ vars.CLAUDE_REVIEW_MAX_COMMENTS || '10' }}
+          FOCUS: ${{ vars.CLAUDE_REVIEW_FOCUS }}
+          LANG_NAME: ${{ vars.CLAUDE_REVIEW_LANGUAGE || '日本語' }}
+          EXTRA: ${{ vars.CLAUDE_REVIEW_EXTRA }}
+          DEBUG: ${{ vars.CLAUDE_REVIEW_DEBUG }}
+        run: |
+          set -euo pipefail
+          # リポジトリの依存をすべて入れると時間がかかるため、SDKだけを別の場所に入れる。バージョンはpackage.jsonの指定に合わせる
+          WORK="$RUNNER_TEMP/claude-review"
+          mkdir -p "$WORK"
+          cp .github/scripts/claude-pr-review.mjs "$WORK/"
+          cd "$WORK"
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --no-audit --no-fund --silent @anthropic-ai/sdk@1.19.0
+          node claude-pr-review.mjs
+
+      - name: Run Claude review
+        if: env.HAS_AUTH == 'true' && steps.cfg.outputs.skip == 'false' && steps.cfg.outputs.engine != 'api'
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          anthropic_federation_rule_id: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          plugin_marketplaces: ${{ steps.cfg.outputs.engine == 'plugin' && 'https://github.com/anthropics/claude-plugins-official.git' || '' }}
+          plugins: ${{ steps.cfg.outputs.engine == 'plugin' && 'code-review@claude-plugins-official' || '' }}
+          prompt: ${{ steps.cfg.outputs.prompt }}
+          claude_args: ${{ steps.cfg.outputs.args }}
+          # 既定では出力が隠れ、失敗の理由が分からない。原因を調べるときだけDEBUG=trueにする（ログに差分の内容も出る）
+          show_full_output: ${{ vars.CLAUDE_REVIEW_DEBUG == 'true' }}
