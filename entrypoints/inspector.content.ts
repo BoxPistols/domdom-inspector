@@ -1,3 +1,4 @@
+import { version as VERSION } from '../package.json';
 import { watchDocumentReplaced } from '../src/documentReplaced';
 import { installHook } from '../src/hook';
 import { Inspector } from '../src/inspector';
@@ -6,7 +7,7 @@ import { Overlay } from '../src/overlay';
 import { DEV_MATCHES } from '../src/matches';
 import { readRootCssVarTokens } from '../src/cssVarTokens';
 import { EMPTY_TOKEN_DICT, mergeTokenDicts, parseMuiTheme, remToPx, type TokenDict } from '../src/tokenDict';
-import { BRIDGE_SOURCE, DEFAULT_SETTINGS, DEFAULT_STRINGS, PAGE_SOURCE } from '../src/types';
+import { BRIDGE_SOURCE, DEFAULT_SETTINGS, DEFAULT_STRINGS, LEGACY_BRIDGE_SOURCE, PAGE_SOURCE } from '../src/types';
 
 /**
  * MAIN world / document_start: React 読み込み前に DevTools フックを確立し、
@@ -22,10 +23,27 @@ export default defineContentScript({
   allFrames: true,
   matchOriginAsFallback: true,
   main() {
-    // executeScript による即時注入と、登録済みスクリプトの二重実行を防ぐガード
-    const w = window as unknown as { __DOMDOM_INSPECTOR_LOADED__?: boolean };
-    if (w.__DOMDOM_INSPECTOR_LOADED__) return;
-    w.__DOMDOM_INSPECTOR_LOADED__ = true;
+    // executeScriptによる即時注入と、登録済みスクリプトの二重実行を防ぐガード。
+    // 拡張を更新しても、開いていたタブには前のバージョンが残る。旗だけ見て降りると、
+    // タブを再読み込みするまで前のバージョンが動き続けるので、バージョンが違えば引き継ぐ
+    type Loaded = { version: string; dispose: () => void };
+    const w = window as unknown as { __DOMDOM_INSPECTOR_LOADED__?: true | Loaded };
+    const previous = w.__DOMDOM_INSPECTOR_LOADED__;
+    if (typeof previous === 'object' && previous.version === VERSION) return;
+    if (previous) {
+      if (typeof previous === 'object') previous.dispose();
+      else {
+        // 0.7.11以前は旗がtrueだけで、終了を頼む口が無い。当時の合図で検査を切る。
+        // 以後の合図は識別子が違うので、前のバージョンには届かない
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { source: LEGACY_BRIDGE_SOURCE, type: 'inspect-off' },
+            source: window,
+          }),
+        );
+      }
+      document.querySelectorAll('domdom-inspector-overlay').forEach((host) => host.remove());
+    }
 
     const hookState = installHook();
     // strings は 1 つの共有オブジェクト。bridge からの 'i18n' で in-place 更新すると
@@ -230,10 +248,10 @@ export default defineContentScript({
       remergeTokens();
     };
     window.addEventListener('pointermove', onPointerMoveForVars, { capture: true, passive: true });
-    hookState.onCommit(() => attemptThemeExtract());
+    const stopCommit = hookState.onCommit(() => attemptThemeExtract());
     // mid-page 注入 (production の「現在のサイトで有効化」) では commit が来ないことが
     // あるため、注入直後にも一度 DOM 経由で試す
-    setTimeout(attemptThemeExtract, 1000);
+    const firstExtract = setTimeout(attemptThemeExtract, 1000);
 
     // Esc は中央で所有する (単一モードでも将来のモード追加時に競合しない構え)。
     //
@@ -318,7 +336,7 @@ export default defineContentScript({
 
     // `document.open()` で中身を書き直されると、上の 3 つと検査中のリスナーが消える
     // (issue #51)。消えたら登録し直す。同じ関数を外してから足すので、二重には付かない
-    watchDocumentReplaced(document, () => {
+    const stopWatching = watchDocumentReplaced(document, () => {
       window.removeEventListener('keydown', onEscapeKey, true);
       window.addEventListener('keydown', onEscapeKey, true);
       window.removeEventListener('contextmenu', onContextMenu, { capture: true });
@@ -329,6 +347,21 @@ export default defineContentScript({
       window.addEventListener('pointermove', onPointerMoveForVars, { capture: true, passive: true });
       inspector.rebindListeners();
     });
+
+    w.__DOMDOM_INSPECTOR_LOADED__ = {
+      version: VERSION,
+      dispose: () => {
+        applyRemoteState(() => inspector.disableOnly());
+        stopWatching();
+        stopCommit();
+        clearTimeout(firstExtract);
+        clearTimeout(themeRetryTimer);
+        window.removeEventListener('pointermove', onPointerMoveForVars, { capture: true });
+        window.removeEventListener('keydown', onEscapeKey, true);
+        window.removeEventListener('contextmenu', onContextMenu, { capture: true });
+        window.removeEventListener('message', onBridgeMessage);
+      },
+    };
 
     // **リスナ登録が済んだことを bridge に知らせる。**
     // popup の「このサイトで有効化」は executeScript を bridge → inspector の順に

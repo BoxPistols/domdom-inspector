@@ -15,9 +15,9 @@ import { muiThemeRootHtml } from './fixtures/muiThemeFiber';
 
 const EXT_PATH = join(import.meta.dirname, '..', '.output', 'chrome-mv3');
 
-// types.ts の BRIDGE_SOURCE と同値 ('domdom-inspector-bridge')。
+// types.ts の BRIDGE_SOURCE と同値 ('domdom-inspector-bridge-2')。
 // もし rename されたらこのテストも失敗する (意図的な回帰検知)。
-const BRIDGE_SOURCE = 'domdom-inspector-bridge';
+const BRIDGE_SOURCE = 'domdom-inspector-bridge-2';
 
 // extension が自動注入する localhost/* にマッチするオリジンで fixture を配信する。
 // page.route() でインターセプトするため実際にサーバが必要ない。

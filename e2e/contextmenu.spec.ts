@@ -22,7 +22,7 @@ import { chromium, expect, test, type BrowserContext, type Page } from '@playwri
 const EXT_PATH = join(import.meta.dirname, '..', '.output', 'chrome-mv3');
 
 // types.ts の BRIDGE_SOURCE と同値。rename されたらこのテストも落ちる (意図的)
-const BRIDGE_SOURCE = 'domdom-inspector-bridge';
+const BRIDGE_SOURCE = 'domdom-inspector-bridge-2';
 const FIXTURE_ORIGIN = 'http://localhost:9905';
 
 const FIXTURE_HTML = `<!DOCTYPE html>
