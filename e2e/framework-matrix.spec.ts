@@ -11,7 +11,7 @@ import { chromium, expect, test, type BrowserContext, type Page } from '@playwri
  */
 
 const EXT_PATH = join(import.meta.dirname, '..', '.output', 'chrome-mv3');
-const BRIDGE_SOURCE = 'domdom-inspector-bridge';
+const BRIDGE_SOURCE = 'domdom-inspector-bridge-2';
 const ORIGIN = 'http://localhost:9902';
 
 // 非React: 入れ子 DOM (span → div(10px) → div(20px))。↑↓ で DOM 祖先/子を辿れることの回帰。

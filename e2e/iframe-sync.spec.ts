@@ -19,7 +19,7 @@ import { chromium, expect, test, type BrowserContext, type Frame, type Page } fr
  */
 
 const EXT_PATH = join(import.meta.dirname, '..', '.output', 'chrome-mv3');
-const BRIDGE_SOURCE = 'domdom-inspector-bridge';
+const BRIDGE_SOURCE = 'domdom-inspector-bridge-2';
 const FIXTURE_ORIGIN = 'http://localhost:9906';
 
 /** 子フレーム: クリックが実際にページへ届いたかを数える (モード ON なら握りつぶされる) */

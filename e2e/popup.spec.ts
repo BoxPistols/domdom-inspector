@@ -339,7 +339,7 @@ test('言語を選んだあとに読み込まれたiframeも、同じ言語で�
   await frame.waitForFunction(() => !!(window as unknown as { __DOMDOM_INSPECTOR_LOADED__?: unknown }).__DOMDOM_INSPECTOR_LOADED__);
   // popupを通さずに始める (popupから始めると全フレームへ言語を送り直すので、引き継ぎを確かめられない)。
   // トップで入れた状態はbackgroundが全フレームへ配る
-  await page.evaluate(() => window.postMessage({ source: 'domdom-inspector-bridge', type: 'toggle' }, '*'));
+  await page.evaluate(() => window.postMessage({ source: 'domdom-inspector-bridge-2', type: 'toggle' }, '*'));
   const badgeHint = () =>
     frame.evaluate(() => {
       const host = document.querySelector('domdom-inspector-overlay') as (Element & { __openRoot?: ShadowRoot }) | null;

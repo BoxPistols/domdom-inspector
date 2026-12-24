@@ -207,6 +207,12 @@ export const DEFAULT_STRINGS: UiStrings = {
   themeTokensLoaded: 'MUI theme detected — color tokens: {colors} / size tokens: {sizes}',
 };
 
-/** page (MAIN world) と bridge (ISOLATED) 間の postMessage 識別子 */
-export const BRIDGE_SOURCE = 'domdom-inspector-bridge';
-export const PAGE_SOURCE = 'domdom-inspector-page';
+/**
+ * page (MAIN world) と bridge (ISOLATED) 間の postMessage 識別子。
+ * 末尾の2は、更新前から開いていたタブに残る0.7.11以前のinspectorへ合図を届けないため。
+ * 届くと、新しいほうと二重に検査が始まる
+ */
+export const BRIDGE_SOURCE = 'domdom-inspector-bridge-2';
+export const PAGE_SOURCE = 'domdom-inspector-page-2';
+/** 0.7.11以前の識別子。残っている検査を切るときだけ使う */
+export const LEGACY_BRIDGE_SOURCE = 'domdom-inspector-bridge';

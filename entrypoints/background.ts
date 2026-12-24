@@ -85,7 +85,10 @@ async function relayToTab(tabId: number, frameId: number, type: string): Promise
   }
   try {
     await injectInto(tabId);
-    await browser.tabs.sendMessage(tabId, { type }, { frameId });
+    // 右クリックされた要素は、注入より前の操作なので誰も控えていない。そのまま送ると
+    // 無反応になるため、検査を始めてホバーで選べるようにする
+    const next = type === 'inspect-at-context' ? 'inspect-on' : type;
+    await browser.tabs.sendMessage(tabId, { type: next }, { frameId });
     return true;
   } catch {
     // 権限が無い等でここまで失敗したら諦める (呼び出し側が次の手を決める)
@@ -149,7 +152,25 @@ async function broadcastInspectState(tabId: number, on: boolean): Promise<void> 
  * 利用者からは機能が止まったようにしか見えない。
  * 起動時と更新時に許可の実態から登録を作り直すことで、押し直しを不要にする。
  */
-async function restoreRegistrations(): Promise<void> {
+const restoreRegistrations = serialize(() => syncRegistrations());
+
+/**
+ * 許可済みのサイトを既に開いているタブへ注入する。登録は以後の読み込みにしか効かないので、
+ * これが無いと「すべてのサイトで使う」をオンにした後や拡張の更新後に、開いていたタブで
+ * 最初の右クリックが要素を選べない。二重の注入はcontent script側のガードが防ぐ
+ */
+async function injectIntoOpenTabs(): Promise<void> {
+  try {
+    const url = (await browser.permissions.getAll()).origins ?? [];
+    if (!url.length) return;
+    const tabs = await browser.tabs.query({ url, discarded: false });
+    await Promise.allSettled(tabs.map((t) => (t.id == null ? undefined : injectInto(t.id))));
+  } catch {
+    // 注入できなくても、ショートカットやpopupを使ったときに注入し直す
+  }
+}
+
+async function syncRegistrations(): Promise<void> {
   let origins: string[] = [];
   try {
     const granted = await browser.permissions.getAll();
@@ -196,11 +217,12 @@ async function restoreRegistrations(): Promise<void> {
   if (!scripts.length) return;
 
   try {
-    // 既存の登録は消してから作り直す (id 重複で全体が失敗するのを避ける)
-    const existing = await browser.scripting.getRegisteredContentScripts();
-    const ids = existing.map((s) => s.id).filter((id) => scripts.some((n) => n.id === id));
-    if (ids.length) await browser.scripting.unregisterContentScripts({ ids });
-    await browser.scripting.registerContentScripts(scripts);
+    // 足りないものだけ登録する。ここはSWが起きるたびに走るので、消して作り直すと、
+    // その間に読み込まれたページへcontent scriptが入らない。idは対象から決まり、
+    // 登録は拡張の更新で消えるので、同じidがあれば中身も同じ
+    const existing = new Set((await browser.scripting.getRegisteredContentScripts()).map((s) => s.id));
+    const missing = scripts.filter((s) => !existing.has(s.id));
+    if (missing.length) await browser.scripting.registerContentScripts(missing);
   } catch {
     // 登録できない環境 (権限剥奪直後等) では黙って諦める。次の起動で再試行される
   }
@@ -208,7 +230,10 @@ async function restoreRegistrations(): Promise<void> {
 
 export default defineBackground(() => {
   // 拡張の再読込・更新・ブラウザ起動のいずれでも登録を復元する
-  browser.runtime.onInstalled.addListener(() => void restoreRegistrations());
+  browser.runtime.onInstalled.addListener(() => {
+    void restoreRegistrations();
+    void injectIntoOpenTabs();
+  });
   browser.runtime.onStartup.addListener(() => void restoreRegistrations());
   void restoreRegistrations();
 
@@ -223,6 +248,7 @@ export default defineBackground(() => {
   browser.permissions.onAdded.addListener(() => {
     void createContextMenus();
     void restoreRegistrations();
+    void injectIntoOpenTabs();
   });
   browser.permissions.onRemoved.addListener(() => void createContextMenus());
 

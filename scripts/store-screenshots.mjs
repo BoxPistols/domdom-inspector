@@ -28,7 +28,7 @@ const LOCALES = ['en', 'ja'];
 const SIZE = { width: 1280, height: 800 };
 
 // types.ts の BRIDGE_SOURCE と同値 (rename されたらここも直す)
-const BRIDGE_SOURCE = 'domdom-inspector-bridge';
+const BRIDGE_SOURCE = 'domdom-inspector-bridge-2';
 // 静的注入の対象オリジン (src/matches.ts)。撮影用ページはここで配信する
 const ORIGIN = 'http://localhost:9910';
 
