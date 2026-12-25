@@ -102,6 +102,15 @@ test('許可が増えたら、開いていたタブにもその場で入る', as
 
 test('入っていないタブでも、最初の右クリックで検査が始まる', async () => {
   const { page, tabId } = await openStale('menu.example.test');
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const frame = document.createElement('iframe');
+        frame.onload = resolve;
+        frame.src = '/child';
+        document.body.append(frame);
+      }),
+  );
   await page.click('#t', { button: 'right' });
   await sw.evaluate(
     (id) =>
@@ -112,6 +121,10 @@ test('入っていないタブでも、最初の右クリックで検査が始�
     tabId,
   );
   await expect(page.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 5000 });
+  // 右クリックしたのがトップでも、iframeの中まで検査が始まる
+  const child = page.frameLocator('iframe');
+  await child.locator('#t').hover();
+  await expect(child.locator('domdom-inspector-overlay')).toBeAttached({ timeout: 5000 });
   await page.close();
 });
 
