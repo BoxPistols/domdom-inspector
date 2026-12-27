@@ -87,8 +87,9 @@ async function relayToTab(tabId: number, frameId: number, type: string): Promise
     await injectInto(tabId);
     // 右クリックされた要素は、注入より前の操作なので誰も控えていない。そのまま送ると
     // 無反応になるため、検査を始めてホバーで選べるようにする
-    const next = type === 'inspect-at-context' ? 'inspect-on' : type;
-    await browser.tabs.sendMessage(tabId, { type: next }, { frameId });
+    // inspect-onは受けたフレームから他へ配られないので、最初から全フレームへ送る
+    if (type === 'inspect-at-context') await broadcastInspectState(tabId, true);
+    else await browser.tabs.sendMessage(tabId, { type }, { frameId });
     return true;
   } catch {
     // 権限が無い等でここまで失敗したら諦める (呼び出し側が次の手を決める)
