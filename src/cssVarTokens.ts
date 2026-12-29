@@ -49,7 +49,7 @@ export const SPACING_MULTIPLES: readonly number[] = [
 ];
 
 /** 相対単位とビューポート単位の長さは、測る場所で値が変わるので辞書に入れない */
-const RELATIVE_LENGTH = /\d(%|vw|vh|vmin|vmax|dvh|svh|lvh|cqw|cqh|ch|ex)\b|\d(?<!r)em\b/i;
+const RELATIVE_LENGTH = /\d(%|(?:vw|vh|vmin|vmax|dvh|svh|lvh|cqw|cqh|ch|ex)\b)|\d(?<!r)em\b/i;
 
 /** 色として読めず、名前から長さの種類が分かり、相対単位でない値か (ブラウザに測らせる候補) */
 function isLengthCandidate({ name, value }: CssVarEntry): boolean {
@@ -93,13 +93,17 @@ export function parseCssVarTokens(entries: readonly CssVarEntry[], resolveLength
   return { colors, sizes };
 }
 
-/** 長さが読めなかったときに残る幅。実際の値と重ならない半端な数にする */
-const PROBE_SENTINEL_PX = 13.37;
+/**
+ * 測る要素の中に置く子の幅。無効な値や幅のキーワードでは、要素の幅が子の幅に追従するので、
+ * 2通りの子で測って幅が変われば長さではない。1通りの幅と見比べる方法は使えない:
+ * ブラウザは幅を1/64pxに丸めるので指定した数と一致せず、許容誤差を広げると、
+ * たまたま同じ幅の正当な長さまで消える
+ */
+const PROBE_CHILD_PX = [16, 48] as const;
 
 /**
  * ページの `:root` の CSS 変数を読んで辞書にする。長さは見えない要素に `width: var(--x)` を
- * 当てて測る。値が長さでなければ幅の指定が無効になり、中に置いた子の幅 (PROBE_SENTINEL_PX)
- * が残るので、それで見分ける。
+ * 当てて測る。長さでない値は、中に置いた子の幅への追従で見分ける (PROBE_CHILD_PX)。
  *
  * 測る要素は、ページの外で変数の数だけ組み立ててから `<html>` に 1 度だけ足し、測ったら外す。
  * ページの MutationObserver が受け取るのは、足すときと外すときの 2 件だけになる
@@ -122,20 +126,23 @@ export function readRootCssVarTokens(doc: Document = document): TokenDict {
     probe.style.cssText =
       'position:absolute;visibility:hidden;pointer-events:none;left:-99999px;top:0;width:0;height:0;overflow:hidden;contain:strict';
     const cells = targets.map(({ name }) => {
-      const cell = doc.createElement('div');
-      cell.style.cssText = 'position:absolute;padding:0;border:0;box-sizing:content-box;height:0';
-      cell.style.setProperty('width', `var(${name})`);
-      const filler = doc.createElement('div');
-      filler.style.cssText = `width:${PROBE_SENTINEL_PX}px;height:0`;
-      cell.appendChild(filler);
-      probe.appendChild(cell);
-      return [name, cell] as const;
+      const pair = PROBE_CHILD_PX.map((childPx) => {
+        const cell = doc.createElement('div');
+        cell.style.cssText = 'position:absolute;padding:0;border:0;box-sizing:content-box;height:0';
+        cell.style.setProperty('width', `var(${name})`);
+        const filler = doc.createElement('div');
+        filler.style.cssText = `width:${childPx}px;height:0`;
+        cell.appendChild(filler);
+        probe.appendChild(cell);
+        return cell;
+      });
+      return [name, pair] as const;
     });
     root.appendChild(probe);
     try {
-      for (const [name, cell] of cells) {
-        const w = parseFloat(getComputedStyle(cell).width);
-        if (Number.isFinite(w) && Math.abs(w - PROBE_SENTINEL_PX) >= 1e-6) measured.set(name, w);
+      for (const [name, pair] of cells) {
+        const [a, b] = pair.map((cell) => parseFloat(getComputedStyle(cell).width));
+        if (Number.isFinite(a) && a === b) measured.set(name, a);
       }
     } finally {
       probe.remove();

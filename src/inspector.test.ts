@@ -850,6 +850,44 @@ describe('クリックで固定し、ボタンでも範囲を変えられる', (
     expect(calls.shown.at(-1)).toBe(a);
   });
 
+  it('固定した要素が消えたら固定ごと外れ、検査は続き、次のEscで終わる', async () => {
+    const { inspector, calls } = make();
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    document.body.append(a, b);
+    inspector.inspectAt(a);
+    a.remove();
+    under(b);
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, clientY: 1 }));
+    await flushFrame();
+    expect(inspector.isPinned()).toBe(false);
+    expect(calls.shown.at(-1)).toBe(b);
+    inspector.onEscape();
+    expect(inspector.isEnabled()).toBe(false);
+  });
+
+  it('固定した要素が消えた直後のEscは、固定の解除で終わらずモードを終える', () => {
+    const { inspector } = make();
+    const a = document.createElement('div');
+    document.body.append(a);
+    inspector.inspectAt(a);
+    a.remove();
+    inspector.onEscape();
+    expect(inspector.isEnabled()).toBe(false);
+  });
+
+  it('測り直す前に、辞書を新しくする機会を渡す', async () => {
+    const order: string[] = [];
+    const { inspector, calls } = make(true, false, { onLiveChange: () => order.push(`dict:${calls.shown.length}`) });
+    const a = document.createElement('div');
+    document.body.append(a);
+    inspector.inspectAt(a);
+    inspector.scheduleResync();
+    await new Promise((r) => setTimeout(r, LIVE_RESYNC_MS * 2));
+    expect(order).toEqual(['dict:1']);
+    expect(calls.shown.length).toBe(2);
+  });
+
   it('ボタンの固定解除は選択を残す', () => {
     const { inspector, calls } = make();
     const a = document.createElement('div');

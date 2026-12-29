@@ -147,6 +147,7 @@ describe('lengthsToMeasure: ブラウザに測らせる変数だけを選ぶ', (
       '--color-red': '#f00',
       '--header-height': '4rem',
       '--space-fluid': '2vw',
+      '--space-pct': 'calc(50% + 28px)',
       '--tw-space-x-reverse': '0',
     }).map(([name, value]) => ({ name, value }));
     expect(lengthsToMeasure(entries).map((e) => e.name)).toEqual(['--spacing', '--radius-md']);

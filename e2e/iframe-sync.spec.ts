@@ -325,3 +325,99 @@ test('検査中に iframe の中身を document.open() で書き直されても�
 
   await page.close();
 });
+
+/** 検査中かどうかに関係なく、ページに iframe を足して content script が入るまで待つ */
+async function addFrame(page: Page, id: string): Promise<Frame> {
+  await page.evaluate(
+    ([origin, frameId]) =>
+      new Promise<void>((resolve) => {
+        const f = document.createElement('iframe');
+        f.id = frameId;
+        f.src = `${origin}/child?late=${frameId}`;
+        f.style.cssText = 'width:400px;height:200px;border:0';
+        f.addEventListener('load', () => resolve());
+        document.body.appendChild(f);
+      }),
+    [FIXTURE_ORIGIN, id],
+  );
+  const frame = await childFrame(page, `#${id}`);
+  await frame.waitForFunction(() => '__DOMDOM_INSPECTOR_LOADED__' in window);
+  return frame;
+}
+
+test('検査中に追加した iframe と、読み込み直した iframe でも検査が効く', async () => {
+  const { page, child } = await openFixture();
+  await toggleTopFrame(page);
+  await expectChildOverlay(child);
+
+  const late = await addFrame(page, 'late');
+  await expectChildOverlay(late);
+  expect(await clickChildButton(late), '追加した子でもクリックがページに届かない').toBe(0);
+
+  await late.evaluate(() => location.reload());
+  await page.waitForTimeout(300);
+  const reloaded = await childFrame(page, '#late');
+  await reloaded.waitForFunction(() => '__DOMDOM_INSPECTOR_LOADED__' in window);
+  await expectChildOverlay(reloaded);
+  expect(await clickChildButton(reloaded), '読み込み直した子でも同じ').toBe(0);
+
+  // 子のクリックは子の要素を固定しただけなので、トップの Esc 1 回で全体が終わる
+  await escapeInTopFrame(page);
+  await expect.poll(() => clickChildButton(reloaded), { timeout: 3000 }).toBe(1);
+  expect(await clickChildButton(child)).toBe(1);
+  expect(await clickTopButton(page)).toBe(1);
+  await page.close();
+});
+
+test('全フレームへの inspect-on (popupと右クリックの経路) で始めた検査も、後から来た iframe に伝わる', async () => {
+  const { page, child } = await openFixture();
+  const [sw] = context.serviceWorkers();
+  await sw.evaluate(async () => {
+    const api = (globalThis as unknown as {
+      chrome: { tabs: { query(q: object): Promise<{ id: number }[]>; sendMessage(id: number, m: object): Promise<unknown> } };
+    }).chrome;
+    await api.tabs.sendMessage((await api.tabs.query({})).at(-1)!.id, { type: 'inspect-on' });
+  });
+  await expectChildOverlay(child);
+  const late = await addFrame(page, 'late');
+  await expectChildOverlay(late);
+  expect(await clickChildButton(late)).toBe(0);
+  await page.close();
+});
+
+test('検査していない・終えた後・トップを読み込み直した後に追加した iframe では、検査が始まらない', async () => {
+  const { page } = await openFixture();
+  const never = await addFrame(page, 'never');
+  await page.waitForTimeout(300);
+  expect(await clickChildButton(never), '一度も始めていない').toBe(1);
+
+  await toggleTopFrame(page);
+  await escapeInTopFrame(page);
+  const after = await addFrame(page, 'after');
+  await page.waitForTimeout(300);
+  expect(await clickChildButton(after), '終えた後').toBe(1);
+
+  await toggleTopFrame(page);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => '__DOMDOM_INSPECTOR_LOADED__' in window);
+  const reloaded = await addFrame(page, 'reloaded');
+  await page.waitForTimeout(300);
+  expect(await clickChildButton(reloaded), 'トップの読み込み直し後').toBe(1);
+  await page.close();
+});
+
+test('iframe の読み込み中に検査を終えても、その iframe だけ検査中のまま残らない', async () => {
+  const { page } = await openFixture();
+  // 終了の合図と、子の問い合わせの答えが入れ違う間合いをずらしながら試す
+  for (const delay of [0, 2, 5, 10, 20, 40]) {
+    await toggleTopFrame(page);
+    const id = `race${delay}`;
+    const adding = addFrame(page, id);
+    await page.waitForTimeout(delay);
+    await escapeInTopFrame(page);
+    const frame = await adding;
+    await page.waitForTimeout(300);
+    expect(await clickChildButton(frame), `${delay}ms 後に終了`).toBe(1);
+  }
+  await page.close();
+});

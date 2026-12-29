@@ -27,11 +27,17 @@ A zero-config Chrome extension for design measurement on any website: MUI, Tailw
 | Colors, spacing, radius, font sizes | Yes | Yes |
 | Declared CSS variable names | Yes | Yes |
 | Matches against the MUI theme (token names) | Yes | Yes |
+| Matches against CSS variables on `:root` (variable names) | Yes | Yes |
 | MUI / your code / other classification | Decided from the source path | Only MUI is told apart, from `Mui…` class names; everything else, your own components included, shows as gray |
 | Component names in the Alt+Click list | Yes | No (the list is empty) |
 | Source file name and line number | Yes | No |
 
-On pages without React, the colors, spacing, radius, font sizes and CSS variable names above are still read.
+On pages without React, the colors, spacing, radius, font sizes, declared CSS variable names and matches against CSS variables on `:root` are still read.
+
+The badge shows CSS variable names in two different senses:
+
+- Declared name: the element's own style says `color: var(--text)`. It follows when the variable changes
+- Value match: the computed value equals a `:root` variable or an MUI theme value. It also appears when the same value was typed in directly, so it does not prove the variable is used
 
 It cannot tell apart:
 

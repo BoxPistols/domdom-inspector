@@ -75,6 +75,10 @@ export default defineContentScript({
       if (applyingRemoteState) return;
       window.postMessage({ source: PAGE_SOURCE, type: 'inspect-state', on: enabled }, '*');
     };
+    /** bridgeに今の状態を覚えさせる (ほかのフレームへは配らない) */
+    const tellState = (on: boolean) => {
+      window.postMessage({ source: PAGE_SOURCE, type: 'state', on }, '*');
+    };
     /** 配られた状態の適用 (冪等)。適用中の onStateChange は上のフラグで抑止される */
     const applyRemoteState = (apply: () => void) => {
       applyingRemoteState = true;
@@ -86,6 +90,11 @@ export default defineContentScript({
     };
     const inspector = new Inspector(hookState, overlay, strings, {
       announce: isTopFrame,
+      onLiveChange: () => {
+        refreshCssVars();
+        remergeTokens();
+        attemptThemeExtract();
+      },
       onStateChange: (enabled) => {
         // OFF 中に発見して保留していたテーマ通知をここで出す (告知フレームのみ =
         // iframe の数だけ重複させない)。ON トーストより後に出すことで上書きされない
@@ -100,7 +109,8 @@ export default defineContentScript({
     // 実装を温存したまま配線から外している (本番ビルドでは React が名前を minify するため
     // 原理的に判読不能で、dev でも React DevTools が優れるため)。復活は地雷3 の 4 点配線。
 
-    // MUI テーマ自動取得 (FR-14 / issue #8) が **v1 の唯一の辞書供給元**。
+    // MUI テーマ自動取得 (FR-14 / issue #8) が v1 の辞書の供給元の 1 つ
+    // (もう 1 つは :root の CSS 変数。下の attemptThemeExtract で合わせる)。
     // テーマは commit 後に throttle 付きで探し、内容が変わったとき (テーマ切替等) だけ
     // 再変換してトーストで知らせる。
     //
@@ -122,8 +132,13 @@ export default defineContentScript({
     const currentTokens = () => (autoTheme ? themeTokens : EMPTY_TOKEN_DICT);
     const pushMergedTokens = () => {
       overlay.updateTokens(currentTokens());
+      // 出ているバッジも新しい辞書で描き直す。固定中はマウスを動かしても描き直さない
+      inspector.refreshSelection();
     };
-    /** 辞書の内容署名 (件数 + 先頭数件の名前)。同内容の再取得でトーストを繰り返さないため */
+    /**
+     * トーストの重複を抑える目印 (件数 + 先頭数件の名前)。辞書を作り直すかの判定には使わない:
+     * 4件目以降だけが変わると同じ目印になり、古い辞書のまま照合する
+     */
     const signatureOf = (dict: TokenDict) =>
       [
         dict.colors.length,
@@ -152,6 +167,8 @@ export default defineContentScript({
     /** 合わせた辞書を作り直す必要があるかの目印 (MUI 側の署名 + CSS変数を読み直した回数) */
     let cssVarReads = 0;
     let mergedKey = '';
+    /** MUIの辞書の全項目。マウスの動きのたびに全項目を並べないよう、取得したときに作る */
+    let muiKey = '';
     /** 直近に見つけた MUI のテーマの辞書。CSS変数だけを読み直したときに合わせ直すため */
     let muiDict: TokenDict = EMPTY_TOKEN_DICT;
     const refreshCssVars = () => {
@@ -167,7 +184,7 @@ export default defineContentScript({
       cssVarReads += 1;
     };
     const remergeTokens = () => {
-      const key = `${signatureOf(muiDict)}#${cssVarReads}`;
+      const key = `${muiKey}#${cssVarReads}`;
       if (key === mergedKey) return;
       mergedKey = key;
       themeTokens = mergeTokenDicts(muiDict, cssVarDict);
@@ -203,6 +220,7 @@ export default defineContentScript({
       // 2 つめの供給元: ページの :root の CSS 変数 (issue #32)。MUI のテーマを先に置くので、
       // MUI のページの照合の結果は変わらない (同じ距離なら先のものが勝つ)
       muiDict = dict;
+      muiKey = JSON.stringify(dict);
       refreshCssVars();
       remergeTokens();
       // トーストは今までどおり MUI のテーマを見つけたときだけ出す (CSS変数はバッジにだけ出す)
@@ -248,6 +266,18 @@ export default defineContentScript({
       remergeTokens();
     };
     window.addEventListener('pointermove', onPointerMoveForVars, { capture: true, passive: true });
+    /**
+     * `@property` で登録した変数は、配色の切り替えで値が動きながら変わる。途中で読むと中間の値が
+     * 辞書に残り、属性は変わらないので読み直されない。終わったら読み直させる
+     */
+    const onRootTransitionEnd = (event: TransitionEvent) => {
+      if (event.target === document.documentElement && event.propertyName.startsWith('--')) cssVarInputs = '';
+    };
+    window.addEventListener('transitionend', onRootTransitionEnd, true);
+    // OSの配色の切り替えは、DOMの属性が何も変わらないので監視に掛からない
+    const colorScheme = matchMedia('(prefers-color-scheme: dark)');
+    const onColorScheme = () => inspector.scheduleResync();
+    colorScheme.addEventListener('change', onColorScheme);
     const stopCommit = hookState.onCommit(() => attemptThemeExtract());
     // mid-page 注入 (production の「現在のサイトで有効化」) では commit が来ないことが
     // あるため、注入直後にも一度 DOM 経由で試す
@@ -321,6 +351,8 @@ export default defineContentScript({
       if (data.type === 'inspect-off') {
         applyRemoteState(() => inspector.disableOnly());
       }
+      // オフは答えない。子フレームのbridgeが、トップから届く「検査中」より新しい知らせと取り違える
+      if (data.type === 'query-state' && inspector.isEnabled()) tellState(true);
       // 右クリックメニューからの操作。**信頼済みの右クリック直後の対象しか使わない**
       // (別フレームの右クリックが届いた場合に他要素を掴まないため + ページによる
       // postMessage 偽装で任意要素に作用させられないため)
@@ -334,7 +366,7 @@ export default defineContentScript({
     };
     window.addEventListener('message', onBridgeMessage);
 
-    // `document.open()` で中身を書き直されると、上の 3 つと検査中のリスナーが消える
+    // `document.open()` で中身を書き直されると、上の window の登録と検査中のリスナーが消える
     // (issue #51)。消えたら登録し直す。同じ関数を外してから足すので、二重には付かない
     const stopWatching = watchDocumentReplaced(document, () => {
       window.removeEventListener('keydown', onEscapeKey, true);
@@ -345,6 +377,8 @@ export default defineContentScript({
       window.addEventListener('message', onBridgeMessage);
       window.removeEventListener('pointermove', onPointerMoveForVars, { capture: true });
       window.addEventListener('pointermove', onPointerMoveForVars, { capture: true, passive: true });
+      window.removeEventListener('transitionend', onRootTransitionEnd, true);
+      window.addEventListener('transitionend', onRootTransitionEnd, true);
       inspector.rebindListeners();
     });
 
@@ -352,10 +386,14 @@ export default defineContentScript({
       version: VERSION,
       dispose: () => {
         applyRemoteState(() => inspector.disableOnly());
+        // bridgeが検査中と覚えたままだと、引き継いだほうで検査が勝手に始まる
+        tellState(false);
         stopWatching();
         stopCommit();
         clearTimeout(firstExtract);
         clearTimeout(themeRetryTimer);
+        colorScheme.removeEventListener('change', onColorScheme);
+        window.removeEventListener('transitionend', onRootTransitionEnd, true);
         window.removeEventListener('pointermove', onPointerMoveForVars, { capture: true });
         window.removeEventListener('keydown', onEscapeKey, true);
         window.removeEventListener('contextmenu', onContextMenu, { capture: true });
