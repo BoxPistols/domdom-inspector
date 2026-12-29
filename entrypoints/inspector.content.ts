@@ -266,6 +266,14 @@ export default defineContentScript({
       remergeTokens();
     };
     window.addEventListener('pointermove', onPointerMoveForVars, { capture: true, passive: true });
+    /**
+     * `@property` で登録した変数は、配色の切り替えで値が動きながら変わる。途中で読むと中間の値が
+     * 辞書に残り、属性は変わらないので読み直されない。終わったら読み直させる
+     */
+    const onRootTransitionEnd = (event: TransitionEvent) => {
+      if (event.target === document.documentElement && event.propertyName.startsWith('--')) cssVarInputs = '';
+    };
+    window.addEventListener('transitionend', onRootTransitionEnd, true);
     // OSの配色の切り替えは、DOMの属性が何も変わらないので監視に掛からない
     const colorScheme = matchMedia('(prefers-color-scheme: dark)');
     const onColorScheme = () => inspector.scheduleResync();
@@ -358,7 +366,7 @@ export default defineContentScript({
     };
     window.addEventListener('message', onBridgeMessage);
 
-    // `document.open()` で中身を書き直されると、上の 3 つと検査中のリスナーが消える
+    // `document.open()` で中身を書き直されると、上の window の登録と検査中のリスナーが消える
     // (issue #51)。消えたら登録し直す。同じ関数を外してから足すので、二重には付かない
     const stopWatching = watchDocumentReplaced(document, () => {
       window.removeEventListener('keydown', onEscapeKey, true);
@@ -369,6 +377,8 @@ export default defineContentScript({
       window.addEventListener('message', onBridgeMessage);
       window.removeEventListener('pointermove', onPointerMoveForVars, { capture: true });
       window.addEventListener('pointermove', onPointerMoveForVars, { capture: true, passive: true });
+      window.removeEventListener('transitionend', onRootTransitionEnd, true);
+      window.addEventListener('transitionend', onRootTransitionEnd, true);
       inspector.rebindListeners();
     });
 
@@ -383,6 +393,7 @@ export default defineContentScript({
         clearTimeout(firstExtract);
         clearTimeout(themeRetryTimer);
         colorScheme.removeEventListener('change', onColorScheme);
+        window.removeEventListener('transitionend', onRootTransitionEnd, true);
         window.removeEventListener('pointermove', onPointerMoveForVars, { capture: true });
         window.removeEventListener('keydown', onEscapeKey, true);
         window.removeEventListener('contextmenu', onContextMenu, { capture: true });

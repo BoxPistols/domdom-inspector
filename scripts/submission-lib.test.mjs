@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { deflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { commitsAhead, diffZipAndDir } from './submission-lib.mjs';
 
@@ -21,6 +21,7 @@ function makeZip(files) {
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(crc32(Buffer.from(text)), 16);
     central.writeUInt32LE(data.length, 20);
     central.writeUInt16LE(nameBytes.length, 28);
     central.writeUInt32LE(offset, 42);
@@ -64,7 +65,20 @@ describe('diffZipAndDir', () => {
     ]);
   });
 
+  it('余分な __proto__ も見落とさない', () => {
+    expect(setup(makeZip({ ...FILES, ['__proto__']: 'x' }))).toEqual(['ZIPにだけある: __proto__']);
+  });
+
+  /** 1バイトだけ壊す */
+  const corrupt = (zip, at) => {
+    zip[at] ^= 0xff;
+    return zip;
+  };
+  const directoryAt = (zip) => zip.readUInt32LE(zip.length - 6);
+
   it.each([
+    ['ローカルヘッダーの署名', corrupt(makeZip(FILES), 0)],
+    ['CRC', corrupt(makeZip(FILES), directoryAt(makeZip(FILES)) + 16)],
     ['ZIPではない', Buffer.from('not a zip')],
     ['空', Buffer.alloc(0)],
     ['途中で切れている', makeZip(FILES).subarray(0, 60)],

@@ -167,6 +167,10 @@ const PIN_THEME = `<style>
   :root.dark, :root[data-theme="dark"] { --ink: #0011aa }
   @media (prefers-color-scheme: dark) { :root { --ink: #0011aa } }
   #t { color: var(--ink) }
+  @property --fade { syntax: '<color>'; inherits: true; initial-value: #c60000 }
+  :root { --fade: #c60000; transition: --fade 400ms }
+  :root.dark { --fade: #0011aa }
+  #fade { color: var(--fade) }
   #slow { color: var(--ink); transition: color 400ms }
 </style>`;
 
@@ -175,9 +179,10 @@ for (const [name, target, change] of [
   ['htmlのdata-theme', '#t', (p: Page) => p.evaluate(() => (document.documentElement.dataset.theme = 'dark'))],
   ['OSの配色', '#t', (p: Page) => p.emulateMedia({ colorScheme: 'dark' })],
   ['色が動きながら変わる要素', '#slow', (p: Page) => p.evaluate(() => document.documentElement.classList.add('dark'))],
+  ['変数の値が動きながら変わるページ', '#fade', (p: Page) => p.evaluate(() => document.documentElement.classList.add('dark'))],
 ] as const) {
   test(`固定中に配色が変わったら、マウスを動かさなくても色と一致名がそろう: ${name}`, async () => {
-    const page = await open(PIN_THEME, '<p id="t">t</p><p id="slow">slow</p>');
+    const page = await open(PIN_THEME, '<p id="t">t</p><p id="slow">slow</p><p id="fade">fade</p>');
     await page.emulateMedia({ colorScheme: 'light' });
     await page.click(target, { force: true });
     await expect.poll(() => badge(page)).toContain('#c60000');
@@ -210,6 +215,20 @@ for (const cls of ['a', 'b']) {
     await page.close();
   });
 }
+
+test('属性の値に # があっても、宣言元の詳細度を取り違えない', async () => {
+  const page = await open(
+    `<style>
+      :root { --wrong: #aa0000; --right: #0000aa }
+      :is([href="#section"], .link) { color: var(--wrong) }
+      .link.active { color: var(--right) }
+    </style>`,
+    '<p id="t" class="link active">x</p>',
+  );
+  await hoverUntil(page, '#t', '#0000aa');
+  expect(await declared(page)).toBe('--right');
+  await page.close();
+});
 
 test('スタイルシート自身のmediaと無効の状態を見る', async () => {
   const page = await open(

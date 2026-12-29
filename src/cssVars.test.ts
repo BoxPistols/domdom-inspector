@@ -130,7 +130,31 @@ describe('resolveNesting: & を親のセレクターに置き換える', () => {
     expect(resolveNesting(selector, parent)).toBe(want);
   });
 
+  it('重なった並びで長くなりすぎたら、際限なく伸ばさずに例外にする', () => {
+    let scope = '.a, .b, .c';
+    expect(() => {
+      for (let depth = 0; depth < 30; depth += 1) {
+        scope = ['&.a', '&.b', '&.c'].map((s) => resolveNesting(s, scope)).join(', ');
+      }
+    }).toThrow();
+    expect(scope.length).toBeLessThan(100_000);
+  });
+
   it('詳細度は親の並びの最大になる', () => {
     expect(specificity(resolveNesting('&:hover', '.a, #b'))).toBe(specificity('#b:hover'));
+  });
+});
+
+describe('specificity: 記号を含む値と名前', () => {
+  it('属性の値の # . : を、IDやクラスと数えない', () => {
+    expect(specificity('[href="#section"]')).toBe(specificity('.a'));
+    expect(specificity(':is([href="#section"], .link)')).toBe(specificity('.a'));
+    expect(specificity('[data-x=":is(#a)"]')).toBe(specificity('.a'));
+  });
+
+  it('エスケープされた記号を含むクラスは、1つのクラスと数える (Tailwindの形)', () => {
+    expect(specificity('.hover\\:bg-x')).toBe(specificity('.a'));
+    expect(specificity('.w-\\[1\\.5px\\]')).toBe(specificity('.a'));
+    expect(specificity('.hover\\:bg-x:hover')).toBe(specificity('.a.b'));
   });
 });

@@ -98,12 +98,22 @@ export function splitSelectorList(list: string): string[] {
 }
 
 /**
+ * 入れ子を展開したセレクターの長さの上限。`.a, .b, .c` を重ねると段数に対して指数的に伸び、
+ * ホバーのたびに画面が止まる。実際のページの数段の入れ子は、この長さに届かない
+ */
+const MAX_SCOPE_LENGTH = 10_000;
+
+/**
  * 入れ子の規則のセレクターを、単独で照合できる形にする。`&` は親のセレクターを指すが、
  * `element.matches('&:hover')` では `&` が要素自身になり、親の規則が当たらない要素にも一致する。
- * `:is()` で包むと、詳細度も仕様どおり親の並びの最大になる
+ * `:is()` で包むと、詳細度も仕様どおり親の並びの最大になる。
+ *
+ * 上限を超えたら例外にする。その規則だけを飛ばすと、負けた宣言を宣言元として出しうるので、
+ * 走査ごとやめて、変数名を出さない (origin: unknown)
  */
 export function resolveNesting(selector: string, parent: string | null): string {
   if (parent === null) return selector;
+  if (parent.length > MAX_SCOPE_LENGTH) throw new Error('入れ子のセレクターが長すぎる');
   const at: number[] = [];
   scanSelector(selector, (ch, i) => {
     if (ch === '&') at.push(i);
@@ -126,7 +136,10 @@ export function resolveNesting(selector: string, parent: string | null): string 
  * - `:is(...)` / `:not(...)` / `:has(...)` → 引数の最大 specificity を加算し、本体からは除去
  */
 function specificityOf(selector: string): number {
-  let s = selector;
+  // エスケープ (`.hover\:x`) と属性の値 (`[href="#a"]`) の中の記号を、IDや疑似クラスと数えない
+  let s = selector
+    .replace(/\\(?:[0-9a-f]{1,6}\s?|.)/gi, 'x')
+    .replace(/\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]/g, '[a]');
   let extra = 0;
   const FUNC = /:(where|is|not|has|matches|-webkit-any|-moz-any)\(/i;
   for (let guard = 0; guard < 32; guard += 1) {
