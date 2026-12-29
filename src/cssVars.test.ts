@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseVarNames, specificity } from './cssVars';
+import { parseVarNames, resolveNesting, specificity, splitSelectorList } from './cssVars';
 
 // CSSOM 走査 (collectAuthoredVars) は Chrome 依存挙動 (var 入り shorthand の非展開等) のため
 // e2e (実 Chromium) で検証する。ここでは純ロジックのみ機械テストする。
@@ -102,5 +102,35 @@ describe('specificity — 関数型疑似クラス (誤答の直接原因だっ�
     const reset = specificity(':where(button, input)');
     const component = specificity('.MuiButton-root');
     expect(reset).toBeLessThan(component);
+  });
+});
+
+describe('splitSelectorList: 最上位のカンマだけで分ける', () => {
+  it.each([
+    ['.a, .b', ['.a', '.b']],
+    ['#one:is(.a,.b), .c', ['#one:is(.a,.b)', '.c']],
+    [':not(:is(.a, .b), .c) p', [':not(:is(.a, .b), .c) p']],
+    ['[data-x="a,b"], .c', ['[data-x="a,b"]', '.c']],
+    ['[data-x=")"], .c', ['[data-x=")"]', '.c']],
+    ['.w-\\[1\\,2\\], .c', ['.w-\\[1\\,2\\]', '.c']],
+  ])('%s', (list, want) => {
+    expect(splitSelectorList(list)).toEqual(want);
+  });
+});
+
+describe('resolveNesting: & を親のセレクターに置き換える', () => {
+  it.each([
+    ['&:hover', '.a', ':is(.a):hover'],
+    ['& .in', '.a, #b', ':is(.a, #b) .in'],
+    ['.dark &', '.a', '.dark :is(.a)'],
+    ['.in', '.a', ':is(.a) .in'],
+    ['&[href="?a&b"]', '.a', ':is(.a)[href="?a&b"]'],
+    ['.x', null, '.x'],
+  ])('%s (親: %s)', (selector, parent, want) => {
+    expect(resolveNesting(selector, parent)).toBe(want);
+  });
+
+  it('詳細度は親の並びの最大になる', () => {
+    expect(specificity(resolveNesting('&:hover', '.a, #b'))).toBe(specificity('#b:hover'));
   });
 });

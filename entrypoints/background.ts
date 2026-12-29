@@ -262,11 +262,11 @@ export default defineBackground(() => {
   });
 
   // content script (bridge) からの状態通知 → 同じタブの全フレームへ配る
-  // 後から読み込まれた子フレームのbridgeが、トップフレームの表示言語を尋ねる。
+  // 後から読み込まれた子フレームのbridgeが、トップフレームの表示言語と、検査中かを尋ねる。
   // content script同士は直接やり取りできないので、ここで中継する。
   // 応答は sendResponse + return true でないと届かない (Promiseを返しても応答にならない)
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message?.type !== 'frame-lang') return false;
+    if (message?.type !== 'frame-state') return false;
     const tabId = sender.tab?.id;
     if (tabId == null || !sender.frameId) return false;
     browser.tabs

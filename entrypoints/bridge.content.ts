@@ -77,6 +77,18 @@ export default defineContentScript({
     // MAIN worldが後から 'ready' を送ってきたとき (注入の直後) にも同じ文言を渡すため覚えておく
     let override: { lang: string; strings: UiStrings } | null = null;
 
+    /**
+     * このフレームが検査中か。後から読み込まれた子フレームに答えるために覚える。
+     * backgroundに置くと、サービスワーカーが止まったときに消える
+     */
+    let inspecting = false;
+    /** ON/OFFの知らせを受けた回数。問い合わせの答えより新しい知らせが来たかを見分ける */
+    let stateChanges = 0;
+    const recordState = (on: boolean) => {
+      inspecting = on;
+      stateChanges += 1;
+    };
+
     // UiStrings の各キーを _locales から解決 (欠落時は英語既定にフォールバック)
     const pushStrings = () => {
       const resolved = override?.strings ?? safe(() => {
@@ -103,12 +115,20 @@ export default defineContentScript({
       if (!d || d.source !== PAGE_SOURCE) return;
       if (d.type === 'ready') {
         pushStrings();
+        // MAIN worldがリスナーを登録する前に届いたONは失われているので、渡し直す (冪等)
+        if (inspecting) window.postMessage({ source: BRIDGE_SOURCE, type: 'inspect-on' }, '*');
+        return;
+      }
+      // 状態を覚えるだけで、ほかのフレームへは配らない
+      if (d.type === 'state' && typeof d.on === 'boolean') {
+        recordState(d.on);
         return;
       }
       // MAIN world でモードの ON/OFF が変わった → **同じタブの全フレームへ配る**よう
       // background に依頼する (issue #14)。ページが偽装しても起きるのは
       // 「そのタブのインスペクトモードが入る/切れる」だけで、ページ外への作用はない。
       if (d.type === 'inspect-state' && typeof d.on === 'boolean') {
+        recordState(d.on);
         // sendMessage は無効化コンテキストでは**同期 throw** するので、
         // `.catch()` だけでは素通りする (実機でこれが uncaught になっていた)
         safe(() =>
@@ -129,20 +149,32 @@ export default defineContentScript({
       window.addEventListener('message', onPageMessage);
     });
 
-    // 子フレームは後から読み込まれることがある。popupで選んだ表示言語はトップフレームの
-    // bridgeが覚えているので、backgroundに頼んで問い合わせ、同じ言語にそろえる
+    // 拡張だけが読み込み直されると、MAIN worldは検査中のままbridgeだけが新しくなる
+    window.postMessage({ source: BRIDGE_SOURCE, type: 'query-state' }, '*');
+
+    // 子フレームは後から読み込まれることがある。popupで選んだ表示言語と、検査中かどうかは
+    // トップフレームのbridgeが覚えているので、backgroundに頼んで問い合わせてそろえる。
+    // 検査の開始は、その時点で存在するフレームにしか配られない
     if (window !== window.top) {
+      const askedAt = stateChanges;
       safe(() =>
         browser.runtime
-          .sendMessage({ type: 'frame-lang' })
+          .sendMessage({ type: 'frame-state' })
           .then((res: unknown) => {
-            const next = res && typeof res === 'object' ? parseOverride(res) : null;
-            if (!next || retired) return;
-            override = next;
-            pushStrings();
+            if (!res || typeof res !== 'object' || retired) return;
+            const next = parseOverride(res);
+            if (next) {
+              override = next;
+              pushStrings();
+            }
+            // 答えを待つ間にON/OFFの知らせが来ていたら、そちらのほうが新しい
+            if ((res as { inspecting?: unknown }).inspecting === true && stateChanges === askedAt) {
+              recordState(true);
+              window.postMessage({ source: BRIDGE_SOURCE, type: 'inspect-on' }, '*');
+            }
           })
           .catch(() => {
-            // backgroundが応答しない。Chromeの言語のまま
+            // backgroundが応答しない。Chromeの言語のまま、検査は始めない
           }),
       );
     }
@@ -156,8 +188,8 @@ export default defineContentScript({
           pushStrings();
         }
         if (message?.type === 'get-lang' && sender.id === browser.runtime.id && !sender.tab) {
-          // 文言も返す: 後から読み込まれた子フレームのbridgeが、backgroundを通して同じ言語にそろえる
-          sendResponse(override ?? { lang: null });
+          // 文言と検査中かも返す: 後から読み込まれた子フレームのbridgeが、backgroundを通してそろえる
+          sendResponse({ ...(override ?? { lang: null }), inspecting });
         }
         if (message?.type === 'toggle-inspect') {
           window.postMessage({ source: BRIDGE_SOURCE, type: 'toggle' }, '*');
@@ -165,6 +197,7 @@ export default defineContentScript({
         // 冪等 ON / OFF (popup のサイト有効化直後 + フレーム間の状態同期)。
         // 既に同じ状態なら何もしない = 何度配っても位相が反転しない (issue #14)
         if (message?.type === 'inspect-on' || message?.type === 'inspect-off') {
+          recordState(message.type === 'inspect-on');
           window.postMessage(
             { source: BRIDGE_SOURCE, type: message.type },
             '*',

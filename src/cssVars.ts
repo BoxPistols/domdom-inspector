@@ -59,23 +59,65 @@ export function specificity(selector: string): number {
   return specificityOf(selector.trim());
 }
 
-/** 関数型疑似クラスの引数リストを , で分割する (括弧の入れ子を数えて壊さない) */
-function splitArgs(inner: string): string[] {
-  const out: string[] = [];
+/**
+ * セレクターを1文字ずつ読み、括弧・引用符・エスケープの外にある文字だけを visit に渡す。
+ * `:is(.a,.b)` や `[data-x="a,b"]` の中のカンマを区切りと取り違えないため
+ */
+function scanSelector(selector: string, visit: (ch: string, index: number, depth: number) => void): void {
   let depth = 0;
-  let cur = '';
-  for (const ch of inner) {
-    if (ch === '(') depth += 1;
-    if (ch === ')') depth -= 1;
-    if (ch === ',' && depth === 0) {
-      out.push(cur);
-      cur = '';
-      continue;
+  let quote = '';
+  for (let i = 0; i < selector.length; i += 1) {
+    const ch = selector[i];
+    if (ch === '\\') {
+      i += 1;
+    } else if (quote) {
+      if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else {
+      if (ch === ')' || ch === ']') depth -= 1;
+      visit(ch, i, depth);
+      if (ch === '(' || ch === '[') depth += 1;
     }
-    cur += ch;
   }
-  if (cur.trim()) out.push(cur);
-  return out;
+}
+
+/** セレクターの並びを、最上位のカンマだけで分ける */
+export function splitSelectorList(list: string): string[] {
+  // ホバーのたびに全規則を通るので、取り違えようのない形はそのまま分ける
+  if (!/[([\\"']/.test(list)) return list.split(',').map((s) => s.trim()).filter(Boolean);
+  const out: string[] = [];
+  let start = 0;
+  scanSelector(list, (ch, i, depth) => {
+    if (ch !== ',' || depth !== 0) return;
+    out.push(list.slice(start, i));
+    start = i + 1;
+  });
+  out.push(list.slice(start));
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * 入れ子の規則のセレクターを、単独で照合できる形にする。`&` は親のセレクターを指すが、
+ * `element.matches('&:hover')` では `&` が要素自身になり、親の規則が当たらない要素にも一致する。
+ * `:is()` で包むと、詳細度も仕様どおり親の並びの最大になる
+ */
+export function resolveNesting(selector: string, parent: string | null): string {
+  if (parent === null) return selector;
+  const at: number[] = [];
+  scanSelector(selector, (ch, i) => {
+    if (ch === '&') at.push(i);
+  });
+  const scope = `:is(${parent})`;
+  if (!at.length) return `${scope} ${selector}`;
+  let out = '';
+  let from = 0;
+  for (const i of at) {
+    // `&div` のように型が続く形は無い (型は必ず `&` より前に書く) ので、置き換えるだけでよい
+    out += selector.slice(from, i) + scope;
+    from = i + 1;
+  }
+  return out + selector.slice(from);
 }
 
 /**
@@ -108,7 +150,7 @@ function specificityOf(selector: string): number {
     const inner = s.slice(open + 1, close);
     if (name !== 'where') {
       // :is / :not / :has は引数の最大を採る
-      extra += Math.max(0, ...splitArgs(inner).map((a) => specificityOf(a.trim())));
+      extra += Math.max(0, ...splitSelectorList(inner).map(specificityOf));
     }
     s = s.slice(0, m.index) + ' ' + s.slice(close + 1);
   }
@@ -160,6 +202,33 @@ function isLayerBlock(rule: CSSRule): boolean {
   }
 }
 
+/** 入れ子の中に直接書かれた宣言 (`.a { @media … { color: … } }`)。セレクターを持たない */
+function isNestedDeclarations(r: CSSRule): r is CSSRule & { style: CSSStyleDeclaration } {
+  return r.constructor.name === 'CSSNestedDeclarations' && 'style' in r;
+}
+
+/** この規則が当たる要素のセレクターの並び。宣言を持つ規則でなければ null */
+function selectorsOf(rule: CSSRule, parent: string | null): string[] | null {
+  if (isStyleRule(rule)) return splitSelectorList(rule.selectorText).map((s) => resolveNesting(s, parent));
+  if (parent !== null && isNestedDeclarations(rule)) return splitSelectorList(parent);
+  return null;
+}
+
+/** 並びのうち element に当たるもので、詳細度が最大のもの。当たらなければ null */
+function strongestMatch(element: Element, selectors: string[]): { selector: string; spec: number } | null {
+  let best: { selector: string; spec: number } | null = null;
+  for (const selector of selectors) {
+    try {
+      if (!element.matches(selector)) continue;
+    } catch {
+      continue; // 不正 or 未対応セレクタ (:has の一部等) は静かにスキップ
+    }
+    const spec = specificity(selector);
+    if (!best || spec > best.spec) best = { selector, spec };
+  }
+  return best;
+}
+
 function pushDecl(
   cands: Cand[],
   style: CSSStyleDeclaration,
@@ -194,25 +263,15 @@ function collectFromRules(
   out: Map<string, Cand[]>,
   counter: { n: number },
   layered: boolean,
+  parent: string | null = null,
 ): void {
   for (const rule of Array.from(rules)) {
-    if (isStyleRule(rule)) {
-      // カンマ区切りの各ブランチのうち element にマッチする最大 specificity を採用
-      let best = -1;
-      for (const branch of rule.selectorText.split(',')) {
-        const b = branch.trim();
-        if (!b) continue;
-        try {
-          if (element.matches(b)) best = Math.max(best, specificity(b));
-        } catch {
-          // 不正 or 未対応セレクタ (:has の一部等) は静かにスキップ
-        }
-      }
-      if (best >= 0) {
-        const order = counter.n++;
-        for (const cssProp of cssProps) {
-          pushDecl(out.get(cssProp)!, rule.style, cssProp, best, order, layered);
-        }
+    const selectors = selectorsOf(rule, parent);
+    const best = selectors && strongestMatch(element, selectors);
+    if (best) {
+      const order = counter.n++;
+      for (const cssProp of cssProps) {
+        pushDecl(out.get(cssProp)!, (rule as CSSStyleRule).style, cssProp, best.spec, order, layered);
       }
     }
     // グルーピング (@media/@supports/@layer) と CSS ネストは cssRules を持つ。条件付きは評価。
@@ -227,7 +286,10 @@ function collectFromRules(
       } catch {
         ok = true; // 評価不能なら通す (取りこぼしより過検出を許容)
       }
-      if (ok) collectFromRules(nested, element, cssProps, out, counter, layered || isLayerBlock(rule));
+      if (ok) {
+        const scope = isStyleRule(rule) ? (selectors ?? []).join(', ') : parent;
+        collectFromRules(nested, element, cssProps, out, counter, layered || isLayerBlock(rule), scope);
+      }
     }
   }
 }
@@ -237,23 +299,25 @@ function collectFromRules(
  * - `document.adoptedStyleSheets` (Constructable Stylesheets) は別配列。
  *   Lit / Stencil / 一部の設計トークン配布はここに入れるため、読まないと
  *   「宣言が無い」= 継承値と誤判定する
- * - element が shadow root の中にあるなら、その root の styleSheets / adoptedStyleSheets
+ *
+ * element が shadow root の中にあるなら、その root のものだけを見る。外側の文書の規則は
+ * 内側の要素に当たらない (継承した変数は computed の側で読める)。
  */
 function sheetsFor(element: Element): CSSStyleSheet[] {
-  const sheets: CSSStyleSheet[] = [];
-  const push = (list: ArrayLike<CSSStyleSheet> | undefined) => {
-    if (!list) return;
-    for (const sheet of Array.from(list)) sheets.push(sheet);
-  };
-  push(document.styleSheets as unknown as ArrayLike<CSSStyleSheet>);
-  push((document as unknown as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets);
   const root = element.getRootNode?.();
-  if (root && root !== document && 'host' in root) {
-    const shadow = root as ShadowRoot & { adoptedStyleSheets?: CSSStyleSheet[] };
-    push(shadow.styleSheets as unknown as ArrayLike<CSSStyleSheet>);
-    push(shadow.adoptedStyleSheets);
+  const scope = root && root !== document && 'host' in root ? (root as ShadowRoot) : document;
+  return [...Array.from(scope.styleSheets), ...(scope.adoptedStyleSheets ?? [])].filter(isSheetActive);
+}
+
+/** 今の画面に効いているスタイルシートか (無効化と、`media="print"` のような条件を見る) */
+function isSheetActive(sheet: CSSStyleSheet): boolean {
+  if (sheet.disabled) return false;
+  try {
+    const media = sheet.media?.mediaText;
+    return !media || matchMedia(media).matches;
+  } catch {
+    return true;
   }
-  return sheets;
 }
 
 /**
@@ -429,31 +493,15 @@ export function winningRuleRef(element: Element): WinningRuleRef | null {
   let best: { spec: number; order: number; ref: WinningRuleRef } | null = null;
   const counter = { n: 0 };
 
-  const walk = (rules: CSSRuleList, href: string | null): void => {
+  const walk = (rules: CSSRuleList, href: string | null, parent: string | null): void => {
     for (const rule of Array.from(rules)) {
-      if (isStyleRule(rule)) {
-        let spec = -1;
-        let matched = '';
-        for (const branch of rule.selectorText.split(',')) {
-          const b = branch.trim();
-          if (!b) continue;
-          try {
-            if (element.matches(b)) {
-              const s = specificity(b);
-              if (s > spec) {
-                spec = s;
-                matched = b;
-              }
-            }
-          } catch {
-            // 不正 or 未対応セレクタは静かにスキップ (winningValues と同じ方針)
-          }
-        }
-        if (spec >= 0 && rule.style.length > 0) {
-          const order = counter.n++;
-          if (!best || spec > best.spec || (spec === best.spec && order > best.order)) {
-            best = { spec, order, ref: { href, selector: matched } };
-          }
+      const selectors = selectorsOf(rule, parent);
+      const match = selectors && strongestMatch(element, selectors);
+      if (match && (rule as CSSStyleRule).style.length > 0) {
+        const { spec, selector } = match;
+        const order = counter.n++;
+        if (!best || spec > best.spec || (spec === best.spec && order > best.order)) {
+          best = { spec, order, ref: { href, selector } };
         }
       }
       const nested = (rule as CSSGroupingRule).cssRules;
@@ -467,7 +515,7 @@ export function winningRuleRef(element: Element): WinningRuleRef | null {
         } catch {
           ok = true;
         }
-        if (ok) walk(nested, href);
+        if (ok) walk(nested, href, isStyleRule(rule) ? (selectors ?? []).join(', ') : parent);
       }
     }
   };
@@ -480,7 +528,7 @@ export function winningRuleRef(element: Element): WinningRuleRef | null {
       continue; // cross-origin は読めない
     }
     if (!rules) continue;
-    walk(rules, sheet.href ?? null);
+    walk(rules, sheet.href ?? null, null);
   }
   return best ? (best as { ref: WinningRuleRef }).ref : null;
 }

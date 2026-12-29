@@ -13,6 +13,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { commitsAhead, diffZipAndDir } from './submission-lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, '.output', 'chrome-mv3');
@@ -53,6 +54,12 @@ check(
     ? `${(statSync(zipPath).size / 1024).toFixed(1)} kB / .output 内の zip: ${zips.length} 個`
     : `見つからない。\`pnpm zip\` を実行。.output 内の zip: ${zips.join(', ') || 'なし'}`,
 );
+if (existsSync(zipPath)) {
+  // 名前が今のバージョンでも、作り直す前のZIPのことがある。下の走査は展開先を読むので、
+  // ZIPが同じ中身でなければ、提出するものを何も調べていないことになる
+  const problems = diffZipAndDir(zipPath, OUT);
+  check('提出zipの中身がビルド結果と同じ', problems.length === 0, problems.slice(0, 3).join(', ') || '差なし');
+}
 if (zips.length > 1) {
   check(
     '.output に旧版の zip が残っている',
@@ -188,23 +195,19 @@ const baseStray = existsSync(join(ROOT, 'docs', 'store-assets'))
   : [];
 check('store-assets のルートに旧画像が無い', baseStray.length === 0, baseStray.join(', ') || 'なし');
 
-// ---- ⑦ 未 push (PRIVACY.md を Pages で公開する前提) ------------------------
-let unpushed = null;
-try {
-  unpushed = Number(sh('git log --oneline origin/main..HEAD | wc -l'));
-} catch {
-  unpushed = null;
-}
-if (process.env.CI) {
-  // CI では意味を持たない。PR の checkout は merge commit なので origin/main より必ず先に進み、
-  // 常に非ゼロになる (偽の失敗になる)。これはローカルの公開手順の項目
-  check('未 push のコミット (CI では判定しない)', true, 'skipped (CI)', { warn: true });
-} else {
-  check(
-    '未 push のコミットが無い (Pages で公開するポリシーが最新になる)',
-    unpushed === 0,
-    unpushed === null ? 'origin/main を解決できない' : `${unpushed} コミット`,
-  );
+// ---- ⑦ push と main への反映 (PRIVACY.md を main から Pages で公開する前提) ----
+// 参照を解決できないときは判定不能 = 不合格にする。0件と区別しないと、確かめていないのに通る
+for (const [name, ref] of [
+  ['追跡先へ未pushのコミットが無い', '@{upstream}'],
+  ['mainへ未反映のコミットが無い (Pagesで公開するポリシーが最新になる)', 'origin/main'],
+]) {
+  if (process.env.CI) {
+    // PRのcheckoutはmerge commitなので、常に origin/main より先に進んでいる
+    check(`${name} (CIでは判定しない)`, true, 'skipped (CI)', { warn: true });
+    continue;
+  }
+  const ahead = commitsAhead(ROOT, ref);
+  check(name, ahead === 0, ahead === null ? `判定不能: ${ref} を解決できない` : `${ahead} コミット (最後の git fetch の時点)`);
 }
 
 // ---- 出力 ------------------------------------------------------------------

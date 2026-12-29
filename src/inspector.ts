@@ -102,6 +102,11 @@ export interface InspectorOptions {
    * (= Esc で親だけ OFF になり iframe 内のクリックが死ぬ) 現象を構造的に消す。
    */
   onStateChange?: (enabled: boolean) => void;
+  /**
+   * 選択中の要素や配色の変化を受けて測り直す直前に呼ばれる。照合の辞書もここで
+   * 新しくしないと、新しい値を古い辞書と比べて「不一致」と出す
+   */
+  onLiveChange?: () => void;
 }
 
 /**
@@ -182,6 +187,7 @@ export class Inspector {
       window.addEventListener(type, this.onIntercept, true);
     }
     window.addEventListener('keydown', this.onKeyDown, true);
+    window.addEventListener('transitionend', this.onTransitionEnd, true);
     window.addEventListener('scroll', this.onViewportChange, true);
     // resize / ズームでも枠が旧サイズのまま残るため同じ扱いにする
     window.addEventListener('resize', this.onViewportChange, true);
@@ -193,6 +199,7 @@ export class Inspector {
       window.removeEventListener(type, this.onIntercept, true);
     }
     window.removeEventListener('keydown', this.onKeyDown, true);
+    window.removeEventListener('transitionend', this.onTransitionEnd, true);
     window.removeEventListener('scroll', this.onViewportChange, true);
     window.removeEventListener('resize', this.onViewportChange, true);
   }
@@ -291,7 +298,7 @@ export class Inspector {
    *
    * 見る対象を 3 つに絞っている (全 DOM の subtree 監視はホバーの 60fps を壊す):
    * 1. 対象自身の style/class — JS による直接の書き換え
-   * 2. html / body の style/class — テーマ切替。**対象自身は何も変わらない**が、
+   * 2. html / body の属性 — テーマ切替。**対象自身は何も変わらない**が、
    *    継承値と CSS 変数が入れ替わるので測り直しが要る (実際に一番よく起きる形)
    * 3. 対象のサイズ — 折返し・コンテンツ変化・@media 跨ぎ (枠が旧サイズのまま残る)
    *
@@ -302,10 +309,10 @@ export class Inspector {
     this.stopObservingLive();
     if (typeof MutationObserver !== 'undefined') {
       this.liveMutation = new MutationObserver(this.onLiveChange);
-      const attrs = { attributes: true, attributeFilter: ['style', 'class'] };
-      this.liveMutation.observe(element, attrs);
+      this.liveMutation.observe(element, { attributes: true, attributeFilter: ['style', 'class'] });
       for (const host of [document.documentElement, document.body]) {
-        if (host && host !== element) this.liveMutation.observe(host, attrs);
+        // data-theme などの属性で配色を切り替えるページがあるので、属性を絞らない
+        if (host && host !== element) this.liveMutation.observe(host, { attributes: true });
       }
     }
     if (typeof ResizeObserver !== 'undefined') {
@@ -340,9 +347,52 @@ export class Inspector {
     const delay = liveResyncDelay(Date.now(), this.lastLiveSync, LIVE_RESYNC_MS);
     this.liveTimer = setTimeout(() => {
       this.liveTimer = undefined;
+      this.options.onLiveChange?.();
       this.resyncSelected();
     }, delay);
   };
+
+  /** 監視に掛からない変化 (OSの配色など) があったときに、選択中の要素を測り直す */
+  scheduleResync() {
+    this.onLiveChange();
+  }
+
+  /** 照合の辞書が変わったときに、選択中の要素のバッジを描き直す */
+  refreshSelection() {
+    this.resyncSelected();
+  }
+
+  /**
+   * 動きの途中で測ると中間の値が残るので、終わったときに測り直す。
+   * 文字色などは継承するため、祖先の動きも対象にする
+   */
+  private onTransitionEnd = (event: Event) => {
+    const origin = event.composedPath?.()[0] ?? event.target;
+    if (this.currentElement && origin instanceof Node && origin.contains(this.currentElement)) {
+      this.onLiveChange();
+    }
+  };
+
+  /**
+   * 選択中の要素がページから消えていたら、固定ごと選択を捨てる (検査は続ける)。
+   * 固定を残すと、対象が無いのにマウスを動かしても選び直せなくなる。捨てたらtrue
+   */
+  private releaseIfRemoved(): boolean {
+    if (!this.currentElement || this.currentElement.isConnected) return false;
+    this.dropSelection();
+    this.pinned = false;
+    return true;
+  }
+
+  /** 選択と、それに付く監視・枠・移動の履歴を捨てる */
+  private dropSelection() {
+    this.overlay.hideHighlight();
+    this.stopObservingLive();
+    this.currentElement = null;
+    this.currentInfo = null;
+    this.navStack = [];
+    this.keyboardNav = false;
+  }
 
   /**
    * 選択中の要素をその場で測り直す (**選択は動かさない**)。
@@ -352,13 +402,7 @@ export class Inspector {
     const element = this.currentElement;
     if (!this.enabled || !element) return;
     this.lastLiveSync = Date.now();
-    if (!element.isConnected) {
-      this.currentElement = null;
-      this.currentInfo = null;
-      this.stopObservingLive();
-      this.overlay.hideHighlight();
-      return;
-    }
+    if (this.releaseIfRemoved()) return;
     this.currentInfo = inspectElement(element, this.settings.muiSkip);
     if (this.currentInfo) this.overlay.show(element, this.currentInfo, this.navState());
     else this.overlay.hideHighlight();
@@ -425,6 +469,7 @@ export class Inspector {
 
   private onPointerMove = (event: PointerEvent) => {
     if (this.overlay.containsTarget(event.target)) return;
+    this.releaseIfRemoved();
     // 固定中は選び直さない (バッジのボタンまでマウスを動かせるように)
     if (this.pinned) return;
     // キーボードで親子選択中は、マウスの微動 (16px 未満) でホバー追従に戻さない
@@ -535,6 +580,7 @@ export class Inspector {
       this.overlay.hideChainPanel();
       return true;
     }
+    this.releaseIfRemoved();
     // 固定中は、まず固定だけを外す (一度のEscでモードごと終わらせない)
     if (this.pinned) {
       this.unpin();
@@ -563,6 +609,7 @@ export class Inspector {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const innermost = event.composedPath?.()[0] ?? event.target;
     if (isEditableTarget(innermost)) return;
+    this.releaseIfRemoved();
     // **選択が無いときは preventDefault しない。** スクロール後は選択を捨てる仕様
     // (onViewportChange) なので、ここで奪うと「↑ が無反応 + ページのキースクロールも
     // 死んでいる」という説明のつかない状態になる。選択が無ければページに返す
@@ -596,13 +643,8 @@ export class Inspector {
       this.rafId = requestAnimationFrame(() => this.resyncSelected());
       return;
     }
-    this.overlay.hideHighlight();
     // 選択を捨てるので監視も畳む (対象を持たない監視が残ると、以後の変化で
     // 誰も選んでいないのにコールバックが走る)
-    this.stopObservingLive();
-    this.currentElement = null;
-    this.currentInfo = null;
-    this.navStack = [];
-    this.keyboardNav = false;
+    this.dropSelection();
   };
 }

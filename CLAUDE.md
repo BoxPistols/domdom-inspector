@@ -20,11 +20,11 @@ inspect(designバッジ + tokenDict照合 + 野良値 + CSS変数名の優先表
 MUIテーマ自動取得(`muiTheme.ts`がFiberから発見 → `tokenDict.parseMuiTheme`が変換)。
 Reactの開発ビルドではバッジにファイル名と行番号を出す(表示のみ)。入口はショートカットAlt+Shift+I、popupの「このページを検査」、
 右クリックメニューの「この要素を検査」の3つ。
-**照合辞書の供給元はこれだけ** — トークン JSON 貼り付けは v1 の配線から外し
+**照合辞書の供給元はMUIテーマと`:root`のCSS変数(`cssVarTokens.ts`)の2つだけ** — トークン JSON 貼り付けは v1 の配線から外し
 ([#13](https://github.com/BoxPistols/domdom-inspector/issues/13))、
 **MAIN world の `tokens` 受信も閉じた** (ページが辞書を注入して「一致」を偽装できた /
 [#16](https://github.com/BoxPistols/domdom-inspector/issues/16))。e2e と撮影も実供給元
-(テーマ自動検出) を使う = **テスト専用の裏口を持たない**。
+(テーマとCSS変数の自動検出)を使う = **テスト専用の裏口を持たない**。
 **モードの ON/OFF は全フレームで 1 つ**: 変化したフレームが bridge → background に通知し、
 background が全フレームへ冪等な `inspect-on`/`inspect-off` を配る。トグルはトップフレーム
 (`frameId: 0`) だけに送り、ピルとトーストもトップだけが出す
