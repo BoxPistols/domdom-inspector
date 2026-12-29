@@ -5,7 +5,7 @@
 | | A: ローカル zip 配布 | B: Chrome Web Store |
 |---|---|---|
 | 対象 | 社内・チーム・限定メンバー | 一般/広く共有 |
-| 審査 | なし(即配布) | あり(数時間〜数日) |
+| 審査 | なし(即配布) | あり(数週間かかることもある) |
 | 準備 | `pnpm zip` のみ | 下記ブロッカーあり |
 | 更新 | zip 再配布(各自再読込) | 再アップロード + 審査 |
 | 現状 | **✅ 今すぐ可能** | **提出物は完成。残りはアカウント登録と入力(「B. Chrome Web Store公開」の節)** |
@@ -160,7 +160,7 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
 
 決めたこと(2026-12-15):
 
-- 公開には、普段のものと分けた公開専用のGoogleアカウントを使う。
+- 公開には、普段使っているGoogleアカウントを使う(2026-12-29に決定。2026-12-15の「公開専用のアカウントを分ける」から変更)。確認済みの連絡先メールは、拡張のページで公開される。
 - デベロッパー名はBoxPistolsにする。プライバシーポリシーのURL(https://boxpistols.github.io/domdom-inspector/PRIVACY)とリポジトリにすでに出ている名前で、新しく個人の情報を出さずに済む。
 - 2026-08-02〜08-17のコミット91件の作者欄に残る個人のメールアドレスは、履歴を書き換えずに残す。書き換えにはforce pushが要り、`refs/pull/*`に古いコミットが残るので完全には消えず、手間と失敗の危険に見合わない。今のコミットはGitHubのnoreplyのアドレスで記録している。
 
@@ -181,7 +181,7 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
 - **説明 (Description)**: `STORE_LISTING.md` の Detailed description
 - **カテゴリ**: Developer Tools
 - **言語**: 既定 English(日本語対応は `_locales` により自動。掲載文の各言語版は任意で追加可)
-- **アイコン**: 128×128 は zip 内 `icon/128.png` が使われる(別途アップロード不要な場合あり)
+- **アイコン**: `public/icon/128.png`をアップロードする(必須。zipからは自動で入らない)
 - **スクリーンショット**: **1280×800** を 4 枚。**`pnpm shots` で生成済み** →
   `docs/store-assets/en/` (英語掲載用) / `docs/store-assets/ja/` (日本語掲載用)。詳細は §7
 
@@ -236,27 +236,20 @@ CWS はプライバシー慣行の申告にあたり、公開された URL を�
 
 ## 5. 送信して審査へ
 
-### 5-0. 審査担当者向けメモ(「Notes for reviewers」欄)【必須】
+### 5-0. 審査担当者向けメモ(「テスト手順」の画面の「追加の手順」欄)【必須】
 
 本拡張は、利用者が検査を始めるまで画面に何も出さない。
-手順を書かないと審査官の手元で「動かない」と判定される。次の文面をそのまま貼る:
+手順を書かないと審査官の手元で「動かない」と判定される。次の文面をそのまま貼る
+(欄の上限は500文字。ユーザー名とパスワードの欄は空のまま):
 
 ```
-How to test:
-1. Install and open any public website.
-2. Click the extension icon, then press "Inspect this page" (or press Alt+I; Option+Shift+I on Mac).
-   No permission prompt appears: the extension uses activeTab for that one tab.
-3. Inspecting starts right away — just hover any element and a
-   badge shows its measured design values. (Press Esc to exit; press "Inspect
-   this page" or the shortcut to start again.)
-4. On localhost, or after turning on "Allow on all sites" in the popup, right-click
-   any element and choose "Inspect this element" — same result without the keyboard.
-5. On a page built with MUI, the badge additionally shows design-token names
-   (palette / spacing / radius / typography) read from the app's own theme —
-   no configuration needed.
-6. The extension makes no network requests and stores nothing; there are no
-   settings to configure.
-Note: localhost / 127.0.0.1 works without step 2 (static content script).
+No login needed. Nothing appears until you start inspecting.
+1. Open any public website.
+2. Click the extension icon and press "Inspect this page" (or Alt+I; Option+Shift+I on Mac). No permission prompt appears (activeTab).
+3. Hover any element: a badge shows its design values. Esc exits.
+4. After turning on "Allow on all sites" in the popup, right-click an element and choose "Inspect this element".
+5. On MUI pages the badge also shows theme token names.
+No network requests, nothing stored.
 ```
 
 ### 5-1. 送信
@@ -264,7 +257,7 @@ Note: localhost / 127.0.0.1 works without step 2 (static content script).
 1. すべての必須項目が緑になったら **「審査のために送信」**
    - 送信の画面に、審査に通ったらすぐ公開するかのチェックボックスがある。勧めは、チェックを外して自動では公開しないこと。理由は、審査の期間が3日以内から数週間までばらつくので、公開する時刻を利用者が選べるようにするため。最後に選ぶのは利用者。
    - チェックを外すと、審査に通ったあと「公開できる状態」で止まる。審査が終わってから30日以内に公開しないと下書きに戻り、もう一度審査に出すことになる(https://developer.chrome.com/docs/webstore/update の「Deferred publishing option」)。送信したあとでも、アイテムのメニューの「Defer publish」で同じ扱いにできる(https://developer.chrome.com/docs/webstore/publish)。
-2. 審査は通常 数時間〜数日。人手の審査では、掲載文・スクリーンショット・権限の正当化まで見られる。`*://*/*` を持つため
+2. 審査には数週間かかることがある(送信の画面の案内)。人手の審査では、掲載文・スクリーンショット・権限の正当化まで見られる。`*://*/*` を持つため
    「権限の正当化」が最も指摘されやすい箇所 — `SECURITY.md` の要旨を必ず貼る
 3. 承認後はストアの検索に載り、誰でもインストール・自動更新される。
    **段階的ロールアウト (パーセンテージ公開)** を使うと影響範囲を絞れる (§6 参照)
@@ -349,6 +342,6 @@ popup の画像が要る場合だけ手で撮る:
 | 概要 / 説明 | `STORE_LISTING.md` |
 | 単一目的 / 権限正当化 / データ申告 | `STORE_LISTING.md`(Privacy 節)+ 本書 §4-2 |
 | プライバシーポリシー URL | §2 でホストした URL(本文は `PRIVACY.md`) |
-| 審査担当者向けメモ (Notes for reviewers) | 本書 §5-0 の文面 |
+| 審査担当者向けメモ (「テスト手順」の「追加の手順」) | 本書の「5-0. 審査担当者向けメモ」の節の文面 |
 | アイコン 128px | `public/icon/128.png` |
 | スクリーンショット | **`pnpm shots` で生成済み** (`docs/store-assets/{en,ja}/` × 4 枚) |
