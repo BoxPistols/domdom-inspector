@@ -1,0 +1,48 @@
+name: Publish wiki
+
+# docs/wiki-draft/のページをGitHub Wikiへ写す。正本は下書きの側で、wikiの画面で直した内容は
+# 次の実行で上書きされる。下書きから消したページは、wikiからは消さない
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/wiki-draft/*.md'
+      - '.github/workflows/publish-wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-wiki
+
+jobs:
+  publish:
+    # 手動実行でmain以外を選ぶと、レビュー前の下書きが公開されるため
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+
+      - name: Copy pages and push
+        run: |
+          cp repo/docs/wiki-draft/*.md wiki/
+          cd wiki
+          git add -A
+          if git diff --cached --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "docs: ${GITHUB_SHA::7} の下書きを反映"
+          git push
